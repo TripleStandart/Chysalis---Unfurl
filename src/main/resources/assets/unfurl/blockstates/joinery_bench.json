@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "unfurl:block/joinery_bench" },
+    "facing=east": { "model": "unfurl:block/joinery_bench", "y": 90 },
+    "facing=south": { "model": "unfurl:block/joinery_bench", "y": 180 },
+    "facing=west": { "model": "unfurl:block/joinery_bench", "y": 270 }
+  }
+}

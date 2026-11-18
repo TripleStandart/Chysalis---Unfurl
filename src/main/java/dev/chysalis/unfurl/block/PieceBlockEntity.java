@@ -1,0 +1,134 @@
+package dev.chysalis.unfurl.block;
+
+import dev.chysalis.unfurl.design.Design;
+import dev.chysalis.unfurl.registry.UnfurlBlocks;
+import dev.chysalis.voxel.BoxMesher;
+import dev.chysalis.voxel.VoxelGrid;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * One placed part of a chiseled door, trapdoor or bed. Every part keeps the whole {@link Design} (so any
+ * part can drop the full item) and shows its own cell, oriented for the current block state: facing,
+ * hinge, open / closed and half all come from vanilla's state, and the voxels follow.
+ *
+ * <p>The oriented grid and its collision shape are cached per block state (a door has a handful of
+ * states it actually visits). Shape and render queries can come from other threads, hence the
+ * concurrent map and the immutable design.
+ */
+public class PieceBlockEntity extends BlockEntity {
+    private static final String KEY = "unfurl_design";
+
+    /** Oriented voxels of this part for one block state, and their exact shape. */
+    public record Baked(VoxelGrid<BlockState> grid, VoxelShape shape) {}
+
+    private volatile Design design;
+    private final Map<BlockState, Baked> cache = new ConcurrentHashMap<>();
+
+    public PieceBlockEntity(BlockPos pos, BlockState state) {
+        super(UnfurlBlocks.PIECE_ENTITY, pos, state);
+    }
+
+    public Design design() {
+        return design;
+    }
+
+    /** Server: stores the design, then syncs it to clients (which re-mesh the chunk). */
+    public void setDesign(Design d) {
+        this.design = d;
+        cache.clear();
+        setChanged();
+        if (level != null) {
+            BlockState st = getBlockState();
+            level.sendBlockUpdated(worldPosition, st, st, Block.UPDATE_ALL);
+        }
+    }
+
+    /** The voxels and shape of this part in the given state, or null if there is no design yet. */
+    public Baked baked(BlockState state) {
+        Design d = design;
+        if (d == null || !(state.getBlock() instanceof PieceBlock pb)) return null;
+        Baked b = cache.get(state);
+        if (b == null) {
+            VoxelGrid<BlockState> g = pb.worldGrid(d, state);
+            b = new Baked(g, buildShape(g));
+            if (cache.size() > 64) cache.clear();
+            cache.put(state, b);
+        }
+        return b;
+    }
+
+    /** Exact shape for the state; a full block while the design is missing so the block stays breakable. */
+    public VoxelShape shape(BlockState state) {
+        Baked b = baked(state);
+        return b == null ? Shapes.block() : b.shape();
+    }
+
+    static VoxelShape buildShape(VoxelGrid<BlockState> g) {
+        List<BoxMesher.Box> boxes = BoxMesher.boxes(g.raw());
+        if (boxes.isEmpty()) return Shapes.empty();
+        if (boxes.size() == 1 && boxes.get(0).volume() == 4096) return Shapes.block();
+        VoxelShape s = Shapes.empty();
+        for (BoxMesher.Box b : boxes) {
+            s = Shapes.joinUnoptimized(s, Shapes.box(b.x0() / 16.0, b.y0() / 16.0, b.z0() / 16.0,
+                    b.x1() / 16.0, b.y1() / 16.0, b.z1() / 16.0), BooleanOp.OR);
+        }
+        return s.optimize();
+    }
+
+    /**
+     * Read by Chysalis' terrain mesher (and Unfurl's own model wrapper) on chunk builder threads: the voxel
+     * grid of this part as it looks right now. A VoxelGrid also lets neighbouring chiseled blocks cull the
+     * faces they share with it. Overrides Fabric's RenderDataBlockEntity#getRenderData (no @Override so a
+     * package move can't break the build).
+     */
+    public Object getRenderData() {
+        Baked b = baked(getBlockState());
+        return b == null ? null : b.grid();
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        Design d = design;
+        if (d != null) output.store(KEY, Design.CODEC, d);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        design = input.read(KEY, Design.CODEC).orElse(null);
+        cache.clear();
+        // client: new data arrived, re-mesh the chunk section
+        if (level != null && level.isClientSide()) {
+            BlockState st = getBlockState();
+            level.sendBlockUpdated(worldPosition, st, st, Block.UPDATE_ALL);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}

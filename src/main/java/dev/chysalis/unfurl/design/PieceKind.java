@@ -1,0 +1,42 @@
+package dev.chysalis.unfurl.design;
+
+/**
+ * What a chiseled design becomes, and the size of its build frame in blocks.
+ * Width runs to the builder's right, height up, depth away from the builder.
+ */
+public enum PieceKind {
+    DOOR(1, 2, 1),
+    TRAPDOOR(1, 1, 1),
+    BED(1, 1, 2);
+
+    public final int width, height, depth;
+
+    PieceKind(int width, int height, int depth) {
+        this.width = width;
+        this.height = height;
+        this.depth = depth;
+    }
+
+    public int cells() {
+        return width * height * depth;
+    }
+
+    /** Index of cell (i, j, k) in a design's cell list. */
+    public int index(int i, int j, int k) {
+        return i + width * (j + height * k);
+    }
+
+    public String id() {
+        return name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public static PieceKind byId(String id) {
+        for (PieceKind k : values()) if (k.id().equals(id)) return k;
+        return null;
+    }
+
+    public static PieceKind byOrdinal(int i) {
+        PieceKind[] v = values();
+        return v[Math.floorMod(i, v.length)];
+    }
+}

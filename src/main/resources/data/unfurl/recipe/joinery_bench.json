@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "PTP"
+  ],
+  "key": {
+    "C": "chysalis:chisel",
+    "P": "#minecraft:planks",
+    "T": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "unfurl:joinery_bench",
+    "count": 1
+  }
+}

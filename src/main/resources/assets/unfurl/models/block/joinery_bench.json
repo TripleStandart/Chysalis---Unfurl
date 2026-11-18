@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "unfurl:block/joinery_bench_front",
+    "north": "unfurl:block/joinery_bench_front",
+    "south": "unfurl:block/joinery_bench_side",
+    "east": "unfurl:block/joinery_bench_side",
+    "west": "unfurl:block/joinery_bench_side",
+    "up": "unfurl:block/joinery_bench_top",
+    "down": "unfurl:block/joinery_bench_bottom"
+  }
+}

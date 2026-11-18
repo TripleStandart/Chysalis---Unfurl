@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "unfurl",
+  "version": "${version}",
+  "name": "Chysalis - Unfurl",
+  "description": "Chiseled pieces that work: build a door, trapdoor or bed from Chysalis bits on a Joinery Bench and use it like the real thing.",
+  "authors": [
+    "flopside"
+  ],
+  "contributors": [
+    "Claude (Anthropic)"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/unfurl/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.chysalis.unfurl.Unfurl"
+    ],
+    "client": [
+      "dev.chysalis.unfurl.client.UnfurlClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "chysalis": ">=${chysalis}"
+  }
+}
