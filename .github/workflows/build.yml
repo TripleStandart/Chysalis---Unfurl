@@ -55,7 +55,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          for f in shots/*.png; do echo "SHOT-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "SHOT-END"; done
+          for f in shots/*.png; do echo "SHOT-BEGIN $(basename $f)"; base64 "$f"; echo "SHOT-END"; done
 
       - name: Upload screenshots
         if: always()
