@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "unfurl-test",
+  "version": "1.0.0",
+  "name": "Unfurl client game test",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "dev.chysalis.unfurl.test.UnfurlClientGameTest"
+    ]
+  },
+  "depends": {
+    "unfurl": "*"
+  }
+}

@@ -1,0 +1,98 @@
+package dev.chysalis.unfurl.test;
+
+import dev.chysalis.logic.ChiselOps;
+import dev.chysalis.unfurl.block.BenchFrame;
+import dev.chysalis.unfurl.block.JoineryBenchBlock;
+import dev.chysalis.unfurl.block.JoineryBenchBlockEntity;
+import dev.chysalis.unfurl.block.Pieces;
+import dev.chysalis.unfurl.client.BenchScreen;
+import dev.chysalis.unfurl.design.Design;
+import dev.chysalis.unfurl.design.Orient;
+import dev.chysalis.unfurl.design.PieceKind;
+import dev.chysalis.unfurl.registry.SampleDesigns;
+import dev.chysalis.unfurl.registry.UnfurlBlocks;
+import dev.chysalis.voxel.VoxelGrid;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Renders the three pieces and a bench frame in a real client and takes screenshots (CI uploads them):
+ * closed, open, from behind, and the bench screen.
+ */
+public class UnfurlClientGameTest implements FabricClientGameTest {
+    static final BlockPos DOOR = new BlockPos(-1, 100, 3);
+    static final BlockPos TRAPDOOR = new BlockPos(1, 100, 3);
+    static final BlockPos BED = new BlockPos(3, 100, 3);
+    static final BlockPos BENCH = new BlockPos(6, 100, 4);
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        try (TestSingleplayerContext sp = ctx.worldBuilder().setUseConsistentSettings(true).create()) {
+            TestServerContext server = sp.getServer();
+            server.runCommand("gamemode creative @a");
+            server.runCommand("time set noon");
+            server.runCommand("fill -8 100 -6 10 108 10 minecraft:air");
+            server.runCommand("fill -8 99 -6 10 99 10 minecraft:smooth_stone");
+            server.runOnServer(s -> build(s.overworld()));
+            server.runCommand("tp @a 2.0 100 -2.5 0 20");
+            ctx.waitTicks(100);
+            ctx.takeScreenshot("unfurl_1_closed");
+
+            server.runOnServer(s -> open(s.overworld()));
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("unfurl_2_open");
+
+            server.runCommand("tp @a 2.0 101 8.5 180 25");
+            ctx.waitTicks(40);
+            ctx.takeScreenshot("unfurl_3_behind");
+
+            server.runCommand("tp @a 6.5 100 1.5 0 10");
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("unfurl_4_bench_frame");
+            ctx.setScreen(() -> new BenchScreen(BENCH));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("unfurl_5_bench_screen");
+            ctx.setScreen(() -> null);
+        }
+    }
+
+    private static void place(ServerLevel level, Block block, BlockPos pos, BlockState st, Design d) {
+        level.setBlock(pos, st, Block.UPDATE_ALL);
+        block.setPlacedBy(level, pos, st, null, Pieces.stackOf(d));
+    }
+
+    static void build(ServerLevel level) {
+        // the player stands north of the pieces looking south: FACING south faces the designs towards them
+        place(level, UnfurlBlocks.DOOR, DOOR, UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH),
+                SampleDesigns.door());
+        place(level, UnfurlBlocks.TRAPDOOR, TRAPDOOR,
+                UnfurlBlocks.TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.NORTH), SampleDesigns.trapdoor());
+        place(level, UnfurlBlocks.BED, BED, UnfurlBlocks.BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH),
+                SampleDesigns.bed());
+        level.setBlock(BENCH, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
+        if (level.getBlockEntity(BENCH) instanceof JoineryBenchBlockEntity be) be.setMode(PieceKind.DOOR);
+        // half-built door in the frame: lower cell chiseled (green), upper empty (white)
+        Design d = SampleDesigns.door();
+        for (BenchFrame.Cell c : BenchFrame.cells(BENCH, Direction.NORTH, PieceKind.DOOR)) {
+            if (c.j() != 0) continue;
+            VoxelGrid<BlockState> g = d.cells().get(c.index());
+            ChiselOps.write(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.NORTH)));
+        }
+    }
+
+    static void open(ServerLevel level) {
+        BlockState door = level.getBlockState(DOOR);
+        UnfurlBlocks.DOOR.setOpen(null, level, door, DOOR, true);
+        level.setBlock(TRAPDOOR, level.getBlockState(TRAPDOOR).setValue(TrapDoorBlock.OPEN, true), Block.UPDATE_ALL);
+    }
+}

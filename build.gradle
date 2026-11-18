@@ -42,6 +42,17 @@ test {
 	useJUnitPlatform()
 }
 
+// Client game test (src/gametest): renders the pieces in a real client and takes screenshots (CI: xvfb).
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "unfurl-test"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+
 processResources {
 	inputs.property "version", project.version
 	inputs.property "chysalis", project.chysalis_version

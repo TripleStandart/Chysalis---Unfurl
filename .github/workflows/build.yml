@@ -41,6 +41,26 @@ jobs:
           grep -E "UNFURL SMOKE|Unfurl|Exception|ERROR|Caused by" server.log | head -100
           grep -q "UNFURL SMOKE: PASS" server.log
 
+      - name: Client game test (screenshots)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils mesa-vulkan-drivers > /dev/null
+          xvfb-run -a -s "-screen 0 1280x720x24" gradle runClientGameTest --stacktrace > client.log 2>&1 || echo "client game test failed"
+          grep -E "Unfurl|unfurl|Exception|ERROR|Caused by|IllegalAccess|screenshot|Screenshot" client.log | head -120
+          mkdir -p shots && find . -path ./shots -prune -o -name '*.png' -newer build.gradle -print | grep -iv "src/\|resources" | while read f; do cp "$f" shots/; done
+          ls -la shots
+          tail -40 client.log
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            shots/
+            client.log
+          if-no-files-found: warn
+
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:
