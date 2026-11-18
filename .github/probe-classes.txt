@@ -1,3 +1,1 @@
-net.minecraft.world.level.block.AbstractBedBlock
-net.minecraft.world.level.block.state.properties.BedPart
-net.minecraft.client.renderer.blockentity.BlockEntityRenderer
+net.minecraft.world.item.context.BlockPlaceContext
