@@ -24,7 +24,8 @@ import java.util.List;
  * Building itself happens in the world with the normal Chysalis tools.
  */
 public class BenchScreen extends Screen {
-    private static final int W = 260, H = 196;
+    private static final int W = 270;
+    private int H = 220;
     private final BlockPos pos;
     private PieceKind shownMode;
     private boolean shownFrame;
@@ -49,8 +50,9 @@ public class BenchScreen extends Screen {
         }
         shownMode = be.mode();
         shownFrame = be.showFrame();
+        H = Math.min(height - 8, contentHeight(be.mode()) + 82);
         left = (width - W) / 2;
-        top = (height - H) / 2;
+        top = Math.max(4, (height - H) / 2);
         int bw = (W - 16 - 8) / 3;
         PieceKind[] kinds = PieceKind.values();
         for (int n = 0; n < kinds.length; n++) {
@@ -96,9 +98,11 @@ public class BenchScreen extends Screen {
 
         PieceKind kind = be.mode();
         int y = top + 48;
-        UiDraw.text(g, font, Component.translatable("unfurl.bench.frame_size", kind.width, kind.height, kind.depth).getString(),
-                left + 8, y, 0xFFDDDDDD);
-        y += 12;
+        for (String line : UiDraw.wrap(font, frameSize(kind), W - 16)) {
+            UiDraw.text(g, font, line, left + 8, y, 0xFFDDDDDD);
+            y += 10;
+        }
+        y += 2;
         for (String line : UiDraw.wrap(font, Component.translatable("unfurl.hint." + kind.id()).getString(), W - 16)) {
             UiDraw.text(g, font, line, left + 8, y, 0xFFAAAAAA);
             y += 10;
@@ -113,7 +117,7 @@ public class BenchScreen extends Screen {
                 FrameStatus s = FrameStatus.of(level, c.pos());
                 Component what = switch (s) {
                     case EMPTY -> Component.translatable("unfurl.bench.cell_empty");
-                    case USABLE -> Component.translatable("unfurl.bench.cell_ok", level.getBlockState(c.pos()).getBlock().getName());
+                    case USABLE -> Component.translatable("unfurl.bench.cell_ok", materialName(level, c.pos()));
                     case BLOCKED -> Component.translatable("unfurl.bench.cell_blocked", level.getBlockState(c.pos()).getBlock().getName());
                 };
                 String label = Component.translatable("unfurl.cell." + kind.id() + "." + c.index()).getString();
@@ -124,10 +128,33 @@ public class BenchScreen extends Screen {
         }
         y += 4;
         for (String line : UiDraw.wrap(font, Component.translatable("unfurl.bench.howto").getString(), W - 16)) {
-            if (y > top + H - 38) break;
+            if (y > top + H - 36) break;
             UiDraw.text(g, font, line, left + 8, y, 0xFF888888);
             y += 10;
         }
+    }
+
+    private static String frameSize(PieceKind kind) {
+        return Component.translatable("unfurl.bench.frame_size", kind.width, kind.height, kind.depth).getString();
+    }
+
+    /** Height of the text between the mode buttons and the bottom buttons, to size the panel. */
+    private int contentHeight(PieceKind kind) {
+        int h = 10 * UiDraw.wrap(font, frameSize(kind), W - 16).size() + 2;
+        h += 10 * UiDraw.wrap(font, Component.translatable("unfurl.hint." + kind.id()).getString(), W - 16).size() + 4;
+        h += 11 * kind.cells() + 4;
+        h += 10 * UiDraw.wrap(font, Component.translatable("unfurl.bench.howto").getString(), W - 16).size();
+        return h + 6;
+    }
+
+    /** "Oak Planks" for a plain block, "chiseled Oak Planks" for a chiseled one (its main material). */
+    private static Component materialName(Level level, BlockPos p) {
+        BlockState st = level.getBlockState(p);
+        if (level.getBlockEntity(p) instanceof dev.chysalis.block.ChiseledBlockEntity be) {
+            BlockState main = be.gridView().dominantMaterial();
+            if (main != null) return Component.translatable("unfurl.bench.chiseled_of", main.getBlock().getName());
+        }
+        return st.getBlock().getName();
     }
 
     @Override

@@ -11,7 +11,6 @@
   "item.unfurl.design.bits": "%s bits, %s materials",
   "item.unfurl.design.line": "  %s x %s",
   "item.unfurl.design.more": "  ... and %s more",
-
   "unfurl.kind.door": "Door",
   "unfurl.kind.trapdoor": "Trapdoor",
   "unfurl.kind.bed": "Bed",
@@ -32,9 +31,9 @@
   "unfurl.bench.cell_ok": "%s",
   "unfurl.bench.cell_blocked": "%s (can't be used)",
   "unfurl.bench.howto": "Build in the outlined frame with chisels and bits. A cell may hold a chiseled block, a plain block or air, but every cell needs some bits. Craft uses the blocks up; breaking the placed piece gives the item back.",
-
   "unfurl.msg.protected": "You can't build here",
   "unfurl.msg.cant_use": "%s can't go into a design: %s",
   "unfurl.msg.empty_cell": "Nothing built in: %s",
-  "unfurl.msg.crafted": "Crafted %s"
+  "unfurl.msg.crafted": "Crafted %s",
+  "unfurl.bench.chiseled_of": "chiseled %s"
 }

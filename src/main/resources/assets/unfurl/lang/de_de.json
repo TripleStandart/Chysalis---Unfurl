@@ -11,7 +11,6 @@
   "item.unfurl.design.bits": "%s Bits, %s Materialien",
   "item.unfurl.design.line": "  %s x %s",
   "item.unfurl.design.more": "  ... und %s weitere",
-
   "unfurl.kind.door": "Tür",
   "unfurl.kind.trapdoor": "Falltür",
   "unfurl.kind.bed": "Bett",
@@ -32,9 +31,9 @@
   "unfurl.bench.cell_ok": "%s",
   "unfurl.bench.cell_blocked": "%s (nicht verwendbar)",
   "unfurl.bench.howto": "Im umrandeten Rahmen mit Meißel und Bits bauen. Eine Zelle darf einen gemeißelten Block, einen normalen Block oder Luft enthalten, aber jede Zelle braucht Bits. Herstellen verbraucht die Blöcke; abgebaut gibt das Teil das Item zurück.",
-
   "unfurl.msg.protected": "Hier darfst du nicht bauen",
   "unfurl.msg.cant_use": "%s kann nicht in einen Entwurf: %s",
   "unfurl.msg.empty_cell": "Nichts gebaut in: %s",
-  "unfurl.msg.crafted": "%s hergestellt"
+  "unfurl.msg.crafted": "%s hergestellt",
+  "unfurl.bench.chiseled_of": "gemeißelt: %s"
 }
