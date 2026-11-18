@@ -43,8 +43,8 @@ public final class SampleDesigns {
     /** Oak frame on four legs, red blanket, white pillow and a headboard. */
     static Design bed() {
         BlockState oak = Blocks.OAK_PLANKS.defaultBlockState();
-        BlockState red = Blocks.RED_WOOL.defaultBlockState();
-        BlockState white = Blocks.WHITE_WOOL.defaultBlockState();
+        BlockState red = Blocks.CRIMSON_PLANKS.defaultBlockState();
+        BlockState white = Blocks.SNOW_BLOCK.defaultBlockState();
         VoxelGrid<BlockState> foot = VoxelGrid.empty(), head = VoxelGrid.empty();
         for (VoxelGrid<BlockState> g : List.of(foot, head)) {
             fill(g, oak, 0, 3, 0, 16, 5, 16);

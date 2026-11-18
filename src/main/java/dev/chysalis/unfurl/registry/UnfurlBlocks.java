@@ -22,11 +22,11 @@ import java.util.function.Function;
 
 public final class UnfurlBlocks {
     public static final ChiseledDoorBlock DOOR = register("chiseled_door", ChiseledDoorBlock::new,
-            piece().pushReaction(PushReaction.DESTROY));
+            piece().pushReaction(PushReaction.POPPED));
     public static final ChiseledTrapdoorBlock TRAPDOOR = register("chiseled_trapdoor", ChiseledTrapdoorBlock::new,
             piece());
     public static final ChiseledBedBlock BED = register("chiseled_bed", ChiseledBedBlock::new,
-            piece().pushReaction(PushReaction.DESTROY));
+            piece().pushReaction(PushReaction.POPPED));
 
     public static final JoineryBenchBlock BENCH = register("joinery_bench", JoineryBenchBlock::new,
             BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD));
