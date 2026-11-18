@@ -51,6 +51,12 @@ jobs:
           ls -la shots
           tail -40 client.log
 
+      - name: Screenshots as text (for tools that can only read logs)
+        if: always()
+        continue-on-error: true
+        run: |
+          for f in shots/*.png; do echo "SHOT-BEGIN $(basename $f)"; base64 -w 0 "$f"; echo; echo "SHOT-END"; done
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
