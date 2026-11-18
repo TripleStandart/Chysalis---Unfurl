@@ -30,6 +30,17 @@ jobs:
       - name: Build
         run: gradle build --stacktrace
 
+      - name: Server smoke test
+        env:
+          UNFURL_SMOKETEST: '1'
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf 'level-type=minecraft\\:flat\nspawn-protection=0\nonline-mode=false\n' > run/server.properties
+          timeout 900 gradle runServer --args=nogui > server.log 2>&1 || true
+          grep -E "UNFURL SMOKE|Unfurl|Exception|ERROR|Caused by" server.log | head -100
+          grep -q "UNFURL SMOKE: PASS" server.log
+
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:

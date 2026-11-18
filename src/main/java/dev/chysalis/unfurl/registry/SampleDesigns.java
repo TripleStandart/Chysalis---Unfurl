@@ -18,7 +18,7 @@ public final class SampleDesigns {
     }
 
     /** Oak door panel on the front side, a glass window in the upper half. */
-    static Design door() {
+    public static Design door() {
         BlockState oak = Blocks.OAK_PLANKS.defaultBlockState();
         BlockState glass = Blocks.GLASS.defaultBlockState();
         VoxelGrid<BlockState> lower = VoxelGrid.empty(), upper = VoxelGrid.empty();
@@ -31,7 +31,7 @@ public final class SampleDesigns {
     }
 
     /** Spruce slab with a birch cross. */
-    static Design trapdoor() {
+    public static Design trapdoor() {
         VoxelGrid<BlockState> g = VoxelGrid.empty();
         fill(g, Blocks.SPRUCE_PLANKS.defaultBlockState(), 0, 0, 0, 16, 3, 16);
         BlockState birch = Blocks.BIRCH_PLANKS.defaultBlockState();
@@ -41,10 +41,10 @@ public final class SampleDesigns {
     }
 
     /** Oak frame on four legs, red blanket, white pillow and a headboard. */
-    static Design bed() {
+    public static Design bed() {
         BlockState oak = Blocks.OAK_PLANKS.defaultBlockState();
-        BlockState red = Blocks.CRIMSON_PLANKS.defaultBlockState();
-        BlockState white = Blocks.SNOW_BLOCK.defaultBlockState();
+        BlockState red = Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.RED).defaultBlockState();
+        BlockState white = Blocks.WOOL.white().defaultBlockState();
         VoxelGrid<BlockState> foot = VoxelGrid.empty(), head = VoxelGrid.empty();
         for (VoxelGrid<BlockState> g : List.of(foot, head)) {
             fill(g, oak, 0, 3, 0, 16, 5, 16);

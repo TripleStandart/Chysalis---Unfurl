@@ -29,6 +29,7 @@ public final class Unfurl implements ModInitializer {
         UnfurlItems.init();
         UnfurlTab.init();
         UnfurlNetworking.init();
+        SmokeTest.register();
         LOG.info("Unfurl loaded");
     }
 }

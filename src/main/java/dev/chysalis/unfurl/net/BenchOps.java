@@ -46,17 +46,21 @@ public final class BenchOps {
         }
     }
 
+    /** Result of reading a bench frame: a design and the blocks it used, or an error to show. */
+    public record Capture(Design design, List<BlockPos> used, Component error) {
+        static Capture fail(Component error) {
+            return new Capture(null, List.of(), error);
+        }
+    }
+
     /**
-     * Turns the frame's contents into a design item. Each cell may hold a chiseled block, a plain
-     * chiselable block (full, slab, stair...) or air, but no cell may end up empty. The blocks are used up:
-     * their bits now live in the design (breaking the placed piece gives the item back, not bits).
+     * Reads the frame into a design. Each cell may hold a chiseled block, a plain chiselable block (full,
+     * slab, stair...) or air, but no cell may end up empty. player: for protection checks (null = none).
      */
-    static void craft(ServerPlayer player, ServerLevel level, BlockPos benchPos, JoineryBenchBlockEntity bench) {
-        if (!player.mayBuild()) return;
+    public static Capture capture(ServerLevel level, BlockPos benchPos, PieceKind kind, ServerPlayer player) {
         BlockState benchState = level.getBlockState(benchPos);
-        if (!(benchState.getBlock() instanceof JoineryBenchBlock)) return;
+        if (!(benchState.getBlock() instanceof JoineryBenchBlock)) return Capture.fail(Component.empty());
         Direction facing = benchState.getValue(JoineryBenchBlock.FACING);
-        PieceKind kind = bench.mode();
         int front = facing.get2DDataValue();
 
         List<VoxelGrid<BlockState>> cells = new ArrayList<>();
@@ -65,9 +69,8 @@ public final class BenchOps {
         for (BenchFrame.Cell c : BenchFrame.cells(benchPos, facing, kind)) {
             BlockPos wp = c.pos();
             BlockState st = level.getBlockState(wp);
-            if (!level.mayInteract(player, wp)) {
-                ServerCompat.actionBar(player, Component.translatable("unfurl.msg.protected"));
-                return;
+            if (player != null && !level.mayInteract(player, wp)) {
+                return Capture.fail(Component.translatable("unfurl.msg.protected"));
             }
             VoxelGrid<BlockState> g;
             if (st.isAir()) {
@@ -76,24 +79,34 @@ public final class BenchOps {
                 g = ChiselOps.read(level, wp, true);
                 if (g == null) {
                     Component why = ChiselRules.whyNot(level, wp, st, true);
-                    ServerCompat.actionBar(player, Component.translatable("unfurl.msg.cant_use", st.getBlock().getName(),
+                    return Capture.fail(Component.translatable("unfurl.msg.cant_use", st.getBlock().getName(),
                             why == null ? Component.empty() : why));
-                    return;
                 }
                 used.add(wp);
             }
             VoxelGrid<BlockState> canon = VoxelGrid.of(g.palette(), Orient.toCanonical(g.raw(), front));
             if (canon.normalize() == 0) {
-                ServerCompat.actionBar(player, Component.translatable("unfurl.msg.empty_cell",
+                return Capture.fail(Component.translatable("unfurl.msg.empty_cell",
                         Component.translatable("unfurl.cell." + kind.id() + "." + c.index())));
-                return;
             }
             cells.set(c.index(), canon);
         }
+        return new Capture(new Design(kind, cells), used, null);
+    }
 
-        Design design = new Design(kind, cells);
-        for (BlockPos wp : used) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        ItemStack out = Pieces.stackOf(design);
+    /**
+     * Turns the frame's contents into a design item. The blocks are used up: their bits now live in the
+     * design (breaking the placed piece gives the item back, not bits).
+     */
+    static void craft(ServerPlayer player, ServerLevel level, BlockPos benchPos, JoineryBenchBlockEntity bench) {
+        if (!player.mayBuild()) return;
+        Capture cap = capture(level, benchPos, bench.mode(), player);
+        if (cap.design() == null) {
+            ServerCompat.actionBar(player, cap.error());
+            return;
+        }
+        for (BlockPos wp : cap.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        ItemStack out = Pieces.stackOf(cap.design());
         if (!player.getInventory().add(out)) ServerCompat.dropAt(player, out);
         level.playSound(null, benchPos, SoundType.WOOD.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 0.8f);
         ServerCompat.actionBar(player, Component.translatable("unfurl.msg.crafted", out.getHoverName()));
