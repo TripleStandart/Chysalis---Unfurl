@@ -33,8 +33,10 @@ import java.util.List;
  *
  * <p>The design is built with the hinge on the builder's left. A right-hinged door is the mirror image.
  * Opening swings the voxels about the hinge edge and lays them against the hinge side (see
- * {@link Orient#doorOpen}): the handle stays at the free edge. Placement (facing from the player's view,
- * hinge from the click position and the neighbours) is vanilla's.
+ * {@link Orient#doorOpen}): the handle stays at the free edge. A design built with its handle on the left
+ * is mirrored into that convention first ({@link Orient#handleOnLeft}). Placement: facing from the player's
+ * view and neighbour pairing as vanilla; otherwise the hinge goes opposite the design's handle (sneak = the
+ * other side).
  */
 public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBlock {
     public ChiseledDoorBlock(Properties properties) {
@@ -55,7 +57,8 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
         VoxelGrid<BlockState> c = design.cell(0, state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
         boolean right = state.getValue(HINGE) == DoorHingeSide.RIGHT;
-        byte[] v = state.getValue(OPEN) ? Orient.doorOpen(c.raw(), right, backZ(design)) : Orient.doorClosed(c.raw(), right);
+        byte[] d = canonical(design, c);
+        byte[] v = state.getValue(OPEN) ? Orient.doorOpen(d, right, backZ(design)) : Orient.doorClosed(d, right);
         // the design's front faces the player who placed it (vanilla FACING = their view direction)
         v = Orient.toWorld(v, front(state));
         return Pieces.withVoxels(c, v);
@@ -64,6 +67,42 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
     /** Horizontal direction (2D data value) the design's front faces. */
     public static int front(BlockState state) {
         return state.getValue(FACING).getOpposite().get2DDataValue();
+    }
+
+    /**
+     * Placement: facing as vanilla (the player's view). Hinge: vanilla's neighbour rules still win (a door
+     * next to another door pairs up); otherwise the design decides: the hinge goes opposite the handle, so
+     * the door looks exactly as it was built. Sneaking while placing puts the hinge on the other side
+     * (the mirrored door).
+     */
+    @Override
+    public BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext ctx) {
+        BlockState st = super.getStateForPlacement(ctx);
+        if (st == null) return null;
+        Design design = ctx.getItemInHand().get(dev.chysalis.unfurl.registry.UnfurlComponents.DESIGN);
+        if (design == null || ctx.getPlayer() == null) return st;
+        // does the click side decide vanilla's hinge here? ask again with the click mirrored about the centre
+        net.minecraft.world.phys.Vec3 hit = ctx.getClickLocation();
+        net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(ctx.getClickedPos());
+        net.minecraft.world.phys.Vec3 flipped = new net.minecraft.world.phys.Vec3(2 * c.x - hit.x, hit.y, 2 * c.z - hit.z);
+        var hr = new net.minecraft.world.phys.BlockHitResult(flipped, ctx.getClickedFace(), ctx.getClickedPos(), false);
+        BlockState other = super.getStateForPlacement(new net.minecraft.world.item.context.BlockPlaceContext(
+                ctx.getPlayer(), ctx.getHand(), ctx.getItemInHand(), hr));
+        if (other == null || other.getValue(HINGE) == st.getValue(HINGE)) return st; // neighbours decided
+        boolean naturalRight = Orient.handleOnLeft(cellsOf(design));
+        boolean right = naturalRight != ctx.getPlayer().isSecondaryUseActive();
+        return st.setValue(HINGE, right ? DoorHingeSide.RIGHT : DoorHingeSide.LEFT);
+    }
+
+    private static List<byte[]> cellsOf(Design design) {
+        List<byte[]> cells = new java.util.ArrayList<>();
+        for (VoxelGrid<BlockState> g : design.cells()) cells.add(g.raw());
+        return cells;
+    }
+
+    /** A cell of the design with the handle on the builder's right (see {@link Orient#handleOnLeft}). */
+    public static byte[] canonical(Design design, VoxelGrid<BlockState> cell) {
+        return Orient.doorCanonical(cell.raw(), Orient.handleOnLeft(cellsOf(design)));
     }
 
     /** Back-most occupied z over both halves, so both halves swing and shift together. */

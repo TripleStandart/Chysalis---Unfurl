@@ -67,6 +67,40 @@ public final class Orient {
     }
 
     /**
+     * Which side of a door design carries the handle. The handle is what sticks out of the panel: the
+     * voxels outside the panel's main depth layers (each cell's z layers holding at least half as many
+     * voxels as its fullest layer). More of them on the builder's left (x < 8) than on the right means the
+     * design was built with its handle on the left, so its natural hinge is on the right. Symmetric designs
+     * (no handle found) count as handle on the right (hinge left), like before.
+     */
+    public static boolean handleOnLeft(java.util.List<byte[]> cells) {
+        int left = 0, right = 0;
+        for (byte[] v : cells) {
+            int[] perZ = new int[16];
+            for (int i = 0; i < Voxels.SIZE; i++) if (v[i] != 0) perZ[Voxels.z(i)]++;
+            int max = 0;
+            for (int n : perZ) max = Math.max(max, n);
+            if (max == 0) continue;
+            for (int i = 0; i < Voxels.SIZE; i++) {
+                if (v[i] == 0 || perZ[Voxels.z(i)] * 2 >= max) continue;
+                int x = Voxels.x(i);
+                if (x < 8) left++;
+                else right++;
+            }
+        }
+        return left > right;
+    }
+
+    /**
+     * A door design turned into the convention below (hinge on the builder's left, handle on the right):
+     * designs built with the handle on the left are mirrored. Then the vanilla hinge side decides the rest,
+     * and the handle always ends up on the side opposite the hinge.
+     */
+    public static byte[] doorCanonical(byte[] cell, boolean handleOnLeft) {
+        return handleOnLeft ? VoxelTransforms.mirror(cell, Voxels.AXIS_X) : cell;
+    }
+
+    /**
      * Closed door cell in local space (before facing): the design has its hinge on the builder's left
      * (x = 0) and its front at +z; a right-hinged door is the mirror image.
      */

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrientTest {
     /** Voxels with z in [z0, z1), everything else empty. */
@@ -143,5 +145,19 @@ class OrientTest {
         byte[] open = Orient.trapdoorOpen(d, true, 1);
         assertEquals(1, open[Voxels.index(3, 8, 0)]);
         assertEquals(0, open[Voxels.index(3, 8, 8)]);
+    }
+
+    @Test
+    void handleSideIsFoundFromWhatSticksOut() {
+        byte[] right = doorWithKnob();                    // knob at x 13
+        byte[] left = VoxelTransforms.mirror(right, Voxels.AXIS_X);
+        assertFalse(Orient.handleOnLeft(java.util.List.of(right, slabZ(13, 16))));
+        assertTrue(Orient.handleOnLeft(java.util.List.of(left, slabZ(13, 16))));
+        assertFalse(Orient.handleOnLeft(java.util.List.of(slabZ(13, 16))), "no handle: hinge stays left");
+        // a left-handled design becomes the right-handled convention, so the handle swings with the free edge
+        byte[] canon = Orient.doorCanonical(left, true);
+        assertArrayEquals(right, canon);
+        byte[] open = Orient.doorOpen(canon, false, 12);
+        assertEquals(1, open[Voxels.index(0, 8, 2)], "handle at the back after opening");
     }
 }

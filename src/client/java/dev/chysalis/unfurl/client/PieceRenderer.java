@@ -184,7 +184,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     static VoxelGrid<BlockState> localClosed(Design d, BlockState closed) {
         if (closed.getBlock() instanceof ChiseledDoorBlock) {
             VoxelGrid<BlockState> c = d.cell(0, closed.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
-            return VoxelGrid.of(c.palette(), Orient.doorClosed(c.raw(), closed.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT));
+            return VoxelGrid.of(c.palette(), Orient.doorClosed(ChiseledDoorBlock.canonical(d, c),
+                    closed.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT));
         }
         VoxelGrid<BlockState> c = d.cell(0, 0, 0);
         return VoxelGrid.of(c.palette(), Orient.trapdoorClosed(c.raw(), closed.getValue(TrapDoorBlock.HALF) == Half.TOP));
