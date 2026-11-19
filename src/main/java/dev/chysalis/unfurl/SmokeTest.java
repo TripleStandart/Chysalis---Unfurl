@@ -1,6 +1,6 @@
 package dev.chysalis.unfurl;
 
-import dev.chysalis.logic.ChiselOps;
+import dev.chysalis.api.ChysalisApi;
 import dev.chysalis.unfurl.block.BenchFrame;
 import dev.chysalis.unfurl.block.JoineryBenchBlock;
 import dev.chysalis.unfurl.block.PieceBlockEntity;
@@ -130,7 +130,7 @@ public final class SmokeTest {
         level.setBlock(pos, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
         Design sample = SampleDesigns.door();
         for (BenchFrame.Cell c : BenchFrame.cells(pos, Direction.SOUTH, PieceKind.DOOR)) {
-            ChiselOps.write(level, c.pos(), sample.cells().get(c.index()).copy());
+            ChysalisApi.writeBits(level, c.pos(), sample.cells().get(c.index()).copy());
         }
         BenchOps.Capture cap = BenchOps.capture(level, pos, PieceKind.DOOR, null);
         check(cap.design() != null, "bench: captured (" + cap.error() + ")");
@@ -144,7 +144,7 @@ public final class SmokeTest {
         level.setBlock(east, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.EAST), Block.UPDATE_ALL);
         for (BenchFrame.Cell c : BenchFrame.cells(east, Direction.EAST, PieceKind.DOOR)) {
             VoxelGrid<BlockState> g = sample.cells().get(c.index());
-            ChiselOps.write(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.EAST)));
+            ChysalisApi.writeBits(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.EAST)));
         }
         BenchOps.Capture cap2 = BenchOps.capture(level, east, PieceKind.DOOR, null);
         check(cap2.design() != null && sameVoxels(cap2.design(), sample), "bench: east-facing frame captures the same design");

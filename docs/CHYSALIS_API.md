@@ -1,5 +1,7 @@
 # Moving Unfurl onto the Chysalis add-on API
 
+**Done in Unfurl 0.2.0** (needs Chysalis >= 0.3.1). This file stays as the map of which API call replaced which internal one.
+
 Chysalis 0.3.0 has a public, versioned API (`ChysalisApi.VERSION == 1`; full reference: `docs/API.md` in the
 Chysalis repo). It replaces `UnfurlBridge` and every other call into Chysalis internals. Chysalis 0.3.0 still
 contains the old internals, so Unfurl 0.1.0 keeps working until this migration is done; after it, renames
@@ -32,6 +34,8 @@ It is a class in Chysalis' package shipped in Unfurl's jar. Remove it, together 
 | `ChiselOps.read(level, pos, true)` (BenchOps) | `ChysalisApi.readBits(level, pos, true)` |
 | `ChiselOps.write(level, pos, grid)` (SmokeTest, game test) | `ChysalisApi.writeBits(level, pos, grid)` (copies the grid) |
 | `instanceof ChiseledBlockEntity be` -> `be.gridView().dominantMaterial()` (BenchScreen) | `ChysalisApi.mainMaterial(level, p)` |
+| `ChiselCodecs.GRID` (Design codec) | `ChysalisApi.GRID_CODEC` (same format, saved designs keep loading) |
+| `ServerCompat.actionBar / dropAt` (BenchOps) | small private helpers in BenchOps (plain vanilla code) |
 
 `VoxelGrid` / `Voxels` stay as they are (they are part of the API).
 

@@ -8,6 +8,7 @@ public final class UnfurlClient implements ClientModInitializer {
     public void onInitializeClient() {
         PieceModel.register();
         FrameOverlay.init();
-        UnfurlHooks.openBench = pos -> dev.chysalis.client.ClientCompat.openScreen(new BenchScreen(pos));
+        UnfurlHooks.openBench = pos -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new BenchScreen(pos));
+        DesignPreview.register();
     }
 }

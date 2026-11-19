@@ -1,6 +1,6 @@
 package dev.chysalis.unfurl.test;
 
-import dev.chysalis.logic.ChiselOps;
+import dev.chysalis.api.ChysalisApi;
 import dev.chysalis.unfurl.block.BenchFrame;
 import dev.chysalis.unfurl.block.JoineryBenchBlock;
 import dev.chysalis.unfurl.block.JoineryBenchBlockEntity;
@@ -86,7 +86,7 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
         for (BenchFrame.Cell c : BenchFrame.cells(BENCH, Direction.NORTH, PieceKind.DOOR)) {
             if (c.j() != 0) continue;
             VoxelGrid<BlockState> g = d.cells().get(c.index());
-            ChiselOps.write(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.NORTH)));
+            ChysalisApi.writeBits(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.NORTH)));
         }
     }
 

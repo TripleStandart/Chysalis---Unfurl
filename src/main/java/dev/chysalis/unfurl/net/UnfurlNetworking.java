@@ -10,7 +10,7 @@ public final class UnfurlNetworking {
         PayloadTypeRegistry.serverboundPlay().register(BenchPayload.TYPE, BenchPayload.CODEC);
         // Fabric runs global receivers on the server thread.
         ServerPlayNetworking.registerGlobalReceiver(BenchPayload.TYPE,
-                (payload, context) -> dev.chysalis.logic.ChiselRules.runAs(context.player(), payload.pos(),
+                (payload, context) -> dev.chysalis.api.ChysalisApi.runGuarded(context.player(), payload.pos(),
                         () -> BenchOps.handle(context.player(), payload)));
     }
 }

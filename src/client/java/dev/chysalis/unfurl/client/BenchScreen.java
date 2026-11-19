@@ -1,6 +1,5 @@
 package dev.chysalis.unfurl.client;
 
-import dev.chysalis.client.UiDraw;
 import dev.chysalis.unfurl.block.BenchFrame;
 import dev.chysalis.unfurl.block.JoineryBenchBlock;
 import dev.chysalis.unfurl.block.JoineryBenchBlockEntity;
@@ -150,8 +149,8 @@ public class BenchScreen extends Screen {
     /** "Oak Planks" for a plain block, "chiseled Oak Planks" for a chiseled one (its main material). */
     private static Component materialName(Level level, BlockPos p) {
         BlockState st = level.getBlockState(p);
-        if (level.getBlockEntity(p) instanceof dev.chysalis.block.ChiseledBlockEntity be) {
-            BlockState main = be.gridView().dominantMaterial();
+        if (dev.chysalis.api.ChysalisApi.isChiseled(st)) {
+            BlockState main = dev.chysalis.api.ChysalisApi.mainMaterial(level, p);
             if (main != null) return Component.translatable("unfurl.bench.chiseled_of", main.getBlock().getName());
         }
         return st.getBlock().getName();
