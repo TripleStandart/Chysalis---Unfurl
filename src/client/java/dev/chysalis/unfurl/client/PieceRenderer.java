@@ -77,11 +77,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         Design d = be.design();
         BlockState st = be.getBlockState();
         if (d == null || be.getLevel() == null || !(st.getBlock() instanceof PieceBlock)) return;
-        if (!(be.clientCache instanceof Cache c) || c.design != d) {
-            Cache nc = new Cache();
-            nc.design = d;
-            be.clientCache = nc;
-            c = nc;
+        Cache c = be.clientCache instanceof Cache cc && cc.design == d ? cc : null;
+        if (c == null) {
+            c = new Cache();
+            c.design = d;
+            be.clientCache = c;
         }
         var view = ChysalisRender.view(be.getLevel());
         float open = openOf(st);
