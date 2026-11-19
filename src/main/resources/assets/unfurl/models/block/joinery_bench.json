@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
   "textures": {
     "particle": "unfurl:block/joinery_bench_front",
     "north": "unfurl:block/joinery_bench_front",
@@ -7,6 +7,214 @@
     "east": "unfurl:block/joinery_bench_side",
     "west": "unfurl:block/joinery_bench_side",
     "up": "unfurl:block/joinery_bench_top",
-    "down": "unfurl:block/joinery_bench_bottom"
-  }
+    "down": "unfurl:block/joinery_bench_bottom",
+    "lever": "minecraft:block/lever",
+    "base": "minecraft:block/cobblestone",
+    "lamp": "minecraft:block/white_concrete"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#north",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#south",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#east",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#west",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#up",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#down",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        5,
+        -1
+      ],
+      "to": [
+        14,
+        13,
+        0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            4,
+            8,
+            12
+          ],
+          "texture": "#base"
+        },
+        "east": {
+          "uv": [
+            0,
+            4,
+            1,
+            12
+          ],
+          "texture": "#base"
+        },
+        "west": {
+          "uv": [
+            0,
+            4,
+            1,
+            12
+          ],
+          "texture": "#base"
+        },
+        "up": {
+          "uv": [
+            5,
+            0,
+            8,
+            1
+          ],
+          "texture": "#base"
+        },
+        "down": {
+          "uv": [
+            5,
+            0,
+            8,
+            1
+          ],
+          "texture": "#base"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        9,
+        -2
+      ],
+      "to": [
+        13,
+        16,
+        -1
+      ],
+      "rotation": {
+        "origin": [
+          12.5,
+          9,
+          -1
+        ],
+        "axis": "x",
+        "angle": -45
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ],
+          "texture": "#lever"
+        },
+        "south": {
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ],
+          "texture": "#lever"
+        },
+        "east": {
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ],
+          "texture": "#lever"
+        },
+        "west": {
+          "uv": [
+            7,
+            6,
+            9,
+            16
+          ],
+          "texture": "#lever"
+        },
+        "up": {
+          "uv": [
+            7,
+            6,
+            9,
+            8
+          ],
+          "texture": "#lever"
+        },
+        "down": {
+          "uv": [
+            7,
+            6,
+            9,
+            8
+          ],
+          "texture": "#lever"
+        }
+      }
+    },
+    {
+      "from": [
+        11.5,
+        13.5,
+        -0.5
+      ],
+      "to": [
+        13.5,
+        15,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lamp"
+        },
+        "east": {
+          "texture": "#lamp"
+        },
+        "west": {
+          "texture": "#lamp"
+        },
+        "up": {
+          "texture": "#lamp"
+        },
+        "down": {
+          "texture": "#lamp"
+        }
+      }
+    }
+  ]
 }

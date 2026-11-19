@@ -30,10 +30,12 @@
   "unfurl.bench.cell_empty": "leer",
   "unfurl.bench.cell_ok": "%s",
   "unfurl.bench.cell_blocked": "%s (nicht verwendbar)",
-  "unfurl.bench.howto": "Im umrandeten Rahmen mit Meißel und Bits bauen. Eine Zelle darf einen gemeißelten Block, einen normalen Block oder Luft enthalten, aber jede Zelle braucht Bits. Herstellen verbraucht die Blöcke; abgebaut gibt das Teil das Item zurück.",
+  "unfurl.bench.howto": "Im umrandeten Rahmen mit Meißel und Bits bauen. Eine Zelle darf einen gemeißelten Block, einen normalen Block oder Luft enthalten, aber jede Zelle braucht Bits. Herstellen verbraucht die Blöcke; abgebaut gibt das Teil das Item zurück. Der Hebel vorne schaltet zwischen Menümodus und Baumodus (im Baumodus setzt Rechtsklick Blöcke und benutzt Werkzeuge auf der Werkbank).",
   "unfurl.msg.protected": "Hier darfst du nicht bauen",
   "unfurl.msg.cant_use": "%s kann nicht in einen Entwurf: %s",
   "unfurl.msg.empty_cell": "Nichts gebaut in: %s",
   "unfurl.msg.crafted": "%s hergestellt",
-  "unfurl.bench.chiseled_of": "gemeißelt: %s"
+  "unfurl.bench.chiseled_of": "gemeißelt: %s",
+  "unfurl.bench.mode_build": "Werkbank: Baumodus (Rechtsklick baut und schnitzt; Hebel umlegen für das Menü)",
+  "unfurl.bench.mode_menu": "Werkbank: Menümodus (Rechtsklick öffnet die Werkbank)"
 }

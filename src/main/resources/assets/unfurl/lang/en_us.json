@@ -30,10 +30,12 @@
   "unfurl.bench.cell_empty": "empty",
   "unfurl.bench.cell_ok": "%s",
   "unfurl.bench.cell_blocked": "%s (can't be used)",
-  "unfurl.bench.howto": "Build in the outlined frame with chisels and bits. A cell may hold a chiseled block, a plain block or air, but every cell needs some bits. Craft uses the blocks up; breaking the placed piece gives the item back.",
+  "unfurl.bench.howto": "Build in the outlined frame with chisels and bits. A cell may hold a chiseled block, a plain block or air, but every cell needs some bits. Craft uses the blocks up; breaking the placed piece gives the item back. The lever on the front switches the bench between menu mode and building mode (in building mode right-clicks place blocks and use tools on the bench).",
   "unfurl.msg.protected": "You can't build here",
   "unfurl.msg.cant_use": "%s can't go into a design: %s",
   "unfurl.msg.empty_cell": "Nothing built in: %s",
   "unfurl.msg.crafted": "Crafted %s",
-  "unfurl.bench.chiseled_of": "chiseled %s"
+  "unfurl.bench.chiseled_of": "chiseled %s",
+  "unfurl.bench.mode_build": "Bench: building mode (right-clicks place and carve; flip the lever for the menu)",
+  "unfurl.bench.mode_menu": "Bench: menu mode (right-click opens the bench)"
 }

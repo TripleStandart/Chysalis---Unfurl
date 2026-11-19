@@ -39,6 +39,8 @@ public class PieceBlockEntity extends BlockEntity {
     public record Baked(VoxelGrid<BlockState> grid, VoxelShape shape) {}
 
     private volatile Design design;
+    /** Client only: meshes and swing state of Unfurl's block entity renderer (opaque here, client classes). */
+    public transient Object clientCache;
     private final Map<BlockState, Baked> cache = new ConcurrentHashMap<>();
 
     public PieceBlockEntity(BlockPos pos, BlockState state) {
@@ -98,7 +100,7 @@ public class PieceBlockEntity extends BlockEntity {
      * faces they share with it. Overrides Fabric's RenderDataBlockEntity#getRenderData (no @Override so a
      * package move can't break the build).
      */
-    public Object getRenderData() {
+    public Object getRenderData() { // also lets neighbouring chiseled blocks cull against this part
         Baked b = baked(getBlockState());
         return b == null ? null : b.grid();
     }

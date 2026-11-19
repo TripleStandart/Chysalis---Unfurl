@@ -45,4 +45,76 @@ public final class Orient {
         }
         return new int[]{dx, j, dz};
     }
+
+    // ------------------------------------------------------------------ doors and trapdoors
+    //
+    // Opening is the physical swing about the hinge edge, then a shift that lays the swung part flat against
+    // the hinge side inside the block (a vanilla door or trapdoor does the same with its 3-voxel panel).
+    // The faces keep their sense: what pointed at the player before keeps pointing the way it would after a
+    // real swing, the handle stays at the free edge. Client animation uses the same hinge and shift
+    // (see the client PieceRenderer), so the last animation frame equals the open voxels.
+
+    /** Lowest / highest occupied coordinate along an axis, or {-1, -1} for an empty grid. */
+    public static int[] extent(byte[] v, int axis) {
+        int lo = 16, hi = -1;
+        for (int i = 0; i < Voxels.SIZE; i++) {
+            if (v[i] == 0) continue;
+            int c = axis == Voxels.AXIS_X ? Voxels.x(i) : axis == Voxels.AXIS_Y ? Voxels.y(i) : Voxels.z(i);
+            if (c < lo) lo = c;
+            if (c > hi) hi = c;
+        }
+        return hi < 0 ? new int[]{-1, -1} : new int[]{lo, hi};
+    }
+
+    /**
+     * Closed door cell in local space (before facing): the design has its hinge on the builder's left
+     * (x = 0) and its front at +z; a right-hinged door is the mirror image.
+     */
+    public static byte[] doorClosed(byte[] canonical, boolean rightHinge) {
+        return rightHinge ? VoxelTransforms.mirror(canonical, Voxels.AXIS_X) : canonical.clone();
+    }
+
+    /**
+     * Open door cell in local space. Left hinge: swing about the front-left vertical edge, the free edge goes
+     * back (x' = z - zmin, z' = 15 - x), so the panel lies along the hinge side with the hinge end at the
+     * front, as vanilla. zmin = the back-most (lowest) occupied z over the whole design (both halves
+     * shift the same). Right hinge: the mirror image.
+     */
+    public static byte[] doorOpen(byte[] canonical, boolean rightHinge, int zmin) {
+        int zm = Math.max(0, zmin);
+        byte[] v = VoxelTransforms.transform(canonical, (x, y, z, o) -> {
+            o[0] = clamp(z - zm);
+            o[1] = y;
+            o[2] = 15 - x;
+        });
+        return rightHinge ? VoxelTransforms.mirror(v, Voxels.AXIS_X) : v;
+    }
+
+    /**
+     * Closed trapdoor cell in local space (before facing). The design lies on the floor with its hinge along
+     * the far edge (z = 0). On the upper half the board is turned over sideways (half a turn about the
+     * front-back axis), so the hinge stays at the far edge.
+     */
+    public static byte[] trapdoorClosed(byte[] canonical, boolean top) {
+        return top ? VoxelTransforms.rotate(canonical, Voxels.AXIS_Z, 2) : canonical.clone();
+    }
+
+    /**
+     * Open trapdoor cell in local space: swung up about the far bottom edge, so the far edge stays at the
+     * bottom and the board stands against the far side (y' = z, z' = ymax - y); what was its underside now
+     * faces the player. The upper half opens the same way turned half about the front-back axis (as vanilla).
+     */
+    public static byte[] trapdoorOpen(byte[] canonical, boolean top, int ymax) {
+        int ym = Math.max(0, ymax);
+        byte[] v = VoxelTransforms.transform(canonical, (x, y, z, o) -> {
+            o[0] = x;
+            o[1] = z;
+            o[2] = clamp(ym - y);
+        });
+        return top ? VoxelTransforms.rotate(v, Voxels.AXIS_Z, 2) : v;
+    }
+
+    private static int clamp(int c) {
+        return Math.max(0, Math.min(15, c));
+    }
 }

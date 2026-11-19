@@ -30,8 +30,9 @@ import java.util.List;
  *
  * <p>The design is built lying closed, with the hinge along the far edge (away from the builder), the way
  * a trapdoor hangs from a wall in front of you. Vanilla's FACING points from the hinge to the free edge.
- * Opening swings the voxels up against the hinge side (a quarter turn about the left-right axis); a
- * trapdoor on the upper half of a block is the design flipped upside down.
+ * Opening swings the voxels up about the hinge edge and lays them against the far side (see
+ * {@link Orient#trapdoorOpen}): the far edge stays at the bottom. On the upper half of a block the board
+ * is turned over sideways. Placement (facing, upper / lower half from the click) is vanilla's.
  */
 public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock, PieceBlock {
     public ChiseledTrapdoorBlock(Properties properties) {
@@ -51,15 +52,21 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
     @Override
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
         VoxelGrid<BlockState> c = design.cell(0, 0, 0);
-        byte[] v = c.raw();
-        if (state.getValue(OPEN)) {
-            // bottom -> back (hinge side): three of Chysalis' X turns (each turns bottom towards the front)
-            v = VoxelTransforms.rotate(v, Voxels.AXIS_X, 3);
-        } else if (state.getValue(HALF) == Half.TOP) {
-            v = VoxelTransforms.mirror(v, Voxels.AXIS_Y);
-        }
-        v = Orient.toWorld(v, state.getValue(FACING).get2DDataValue());
+        boolean top = state.getValue(HALF) == Half.TOP;
+        byte[] v = state.getValue(OPEN) ? Orient.trapdoorOpen(c.raw(), top, topY(c))
+                : Orient.trapdoorClosed(c.raw(), top);
+        v = Orient.toWorld(v, front(state));
         return Pieces.withVoxels(c, v);
+    }
+
+    /** Horizontal direction (2D data value) the design's front faces (vanilla FACING points at the placer). */
+    public static int front(BlockState state) {
+        return state.getValue(FACING).get2DDataValue();
+    }
+
+    /** Highest occupied y of the design (the swung board is laid against the far side by this much). */
+    public static int topY(VoxelGrid<BlockState> c) {
+        return Math.max(0, Orient.extent(c.raw(), Voxels.AXIS_Y)[1]);
     }
 
     @Override
