@@ -21,13 +21,67 @@ import java.util.Map;
  * <p>Immutable by convention: the grids are copied in and must not be modified. The same record backs the
  * item component and the block entities of every placed part.
  */
-public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
+public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation) {
+
+    /**
+     * Frames of an animated design, drawn on the bench: {@code states} key states with {@code between}
+     * in-between frames from each state to the next. Frame f holds one canonical grid per cell; frame 0 is
+     * state 0 (= {@link #cells}), state s is frame {@code s * (between + 1)}. Doors and trapdoors use state 0
+     * as closed and state 1 as open and play the frames between them when they open / close.
+     */
+    public record Animation(int states, int between, List<List<VoxelGrid<BlockState>>> frames) {
+        public static final int MAX_STATES = 8, MAX_BETWEEN = 15;
+
+        public Animation {
+            frames = frames.stream().map(List::copyOf).toList();
+        }
+
+        public static int frameCount(int states, int between) {
+            return (states - 1) * (between + 1) + 1;
+        }
+
+        public int stateFrame(int s) {
+            return s * (between + 1);
+        }
+    }
+
+    public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
+        this(kind, cells, null);
+    }
 
     public Design {
         if (cells.size() != kind.cells()) {
             throw new IllegalArgumentException(kind + " needs " + kind.cells() + " cells, got " + cells.size());
         }
         cells = List.copyOf(cells);
+        if (animation != null && (animation.frames().size() != Animation.frameCount(animation.states(), animation.between())
+                || animation.states() < 2)) {
+            animation = null;
+        }
+    }
+
+    public boolean animated() {
+        return animation != null;
+    }
+
+    /** Number of frames (1 for a still design). */
+    public int frameCount() {
+        return animation == null ? 1 : animation.frames().size();
+    }
+
+    /** Cell (i, j, k) of frame f (frame 0 / still designs: {@link #cells}). */
+    public VoxelGrid<BlockState> cell(int frame, int i, int j, int k) {
+        if (animation == null || frame <= 0) return cell(i, j, k);
+        List<VoxelGrid<BlockState>> f = animation.frames().get(Math.min(frame, animation.frames().size() - 1));
+        return f.get(kind.index(i, j, k));
+    }
+
+    /**
+     * Frame index of the "open" look of an animated design: the last state (states in between are key
+     * frames the opening passes through). 0 for still designs.
+     */
+    public int openFrame() {
+        return animation == null ? 0 : animation.frames().size() - 1;
     }
 
     public VoxelGrid<BlockState> cell(int i, int j, int k) {
@@ -60,7 +114,17 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
         return out;
     }
 
+    /** Bits over all frames (animated designs hold a full set of bits per frame). */
     public int bitCount() {
+        if (animation != null) {
+            int n = 0;
+            for (List<VoxelGrid<BlockState>> f : animation.frames()) for (VoxelGrid<BlockState> g : f) n += g.filledCount();
+            return n;
+        }
+        return stillBitCount();
+    }
+
+    private int stillBitCount() {
         int n = 0;
         for (VoxelGrid<BlockState> g : cells) n += g.filledCount();
         return n;
@@ -75,10 +139,23 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
             },
             PieceKind::id);
 
+    private static final Codec<Animation> ANIMATION = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("states").forGetter(Animation::states),
+            Codec.INT.fieldOf("between").forGetter(Animation::between),
+            ChysalisApi.GRID_CODEC.listOf().listOf().fieldOf("frames").forGetter(Animation::frames)
+    ).apply(i, Animation::new));
+
     public static final Codec<Design> CODEC = RecordCodecBuilder.<Design>create(i -> i.group(
             KIND.fieldOf("kind").forGetter(Design::kind),
-            ChysalisApi.GRID_CODEC.listOf().fieldOf("cells").forGetter(Design::cells)
-    ).apply(i, (kind, cells) -> new Design(kind, fit(kind, cells))));
+            ChysalisApi.GRID_CODEC.listOf().fieldOf("cells").forGetter(Design::cells),
+            ANIMATION.optionalFieldOf("animation").forGetter(d -> java.util.Optional.ofNullable(d.animation()))
+    ).apply(i, (kind, cells, anim) -> new Design(kind, fit(kind, cells), anim.map(a -> fitAnim(kind, a)).orElse(null))));
+
+    private static Animation fitAnim(PieceKind kind, Animation a) {
+        List<List<VoxelGrid<BlockState>>> frames = new ArrayList<>();
+        for (List<VoxelGrid<BlockState>> f : a.frames()) frames.add(fit(kind, f));
+        return new Animation(a.states(), a.between(), frames);
+    }
 
     public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 

@@ -53,7 +53,7 @@ public class ChiseledBedBlock extends BedBlock implements EntityBlock, PieceBloc
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Pieces.shape(level, pos, state);
+        return Pieces.outline(level, pos, state); // bounding box: easy to click
     }
 
     @Override

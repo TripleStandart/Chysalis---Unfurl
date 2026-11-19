@@ -36,15 +36,39 @@ public class PieceBlockEntity extends BlockEntity {
     private static final String KEY = "unfurl_design";
 
     /** Oriented voxels of this part for one block state, and their exact shape. */
-    public record Baked(VoxelGrid<BlockState> grid, VoxelShape shape) {}
+    public record Baked(VoxelGrid<BlockState> grid, VoxelShape shape, VoxelShape box) {}
 
     private volatile Design design;
     /** Client only: meshes and swing state of Unfurl's block entity renderer (opaque here, client classes). */
     public transient Object clientCache;
     private final Map<BlockState, Baked> cache = new ConcurrentHashMap<>();
 
+    /**
+     * Client: positions of loaded pieces (any thread may ask). Door animation mods that hide animating
+     * blocks from chunk meshing would also drop the piece's block entity from the section and with it
+     * Unfurl's renderer; the compat mixin keeps these positions visible.
+     */
+    public static final java.util.Set<Long> CLIENT_POSITIONS = ConcurrentHashMap.newKeySet();
+
     public PieceBlockEntity(BlockPos pos, BlockState state) {
         super(UnfurlBlocks.PIECE_ENTITY, pos, state);
+    }
+
+    @Override
+    public void setLevel(net.minecraft.world.level.Level level) {
+        super.setLevel(level);
+        if (level.isClientSide()) CLIENT_POSITIONS.add(worldPosition.asLong());
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        if (level != null && level.isClientSide()) CLIENT_POSITIONS.remove(worldPosition.asLong());
+    }
+
+    /** True if a piece is loaded at this position on the client. */
+    public static boolean pieceAt(BlockPos pos) {
+        return CLIENT_POSITIONS.contains(pos.asLong());
     }
 
     public Design design() {
@@ -69,7 +93,7 @@ public class PieceBlockEntity extends BlockEntity {
         Baked b = cache.get(state);
         if (b == null) {
             VoxelGrid<BlockState> g = pb.worldGrid(d, state);
-            b = new Baked(g, buildShape(g));
+            b = new Baked(g, buildShape(g), boundingBox(g));
             if (cache.size() > 64) cache.clear();
             cache.put(state, b);
         }
@@ -80,6 +104,29 @@ public class PieceBlockEntity extends BlockEntity {
     public VoxelShape shape(BlockState state) {
         Baked b = baked(state);
         return b == null ? Shapes.block() : b.shape();
+    }
+
+    /** Outline / click shape: exact collision, but the click target. */
+    public VoxelShape outline(BlockState state) {
+        Baked b = baked(state);
+        return b == null ? Shapes.block() : b.box();
+    }
+
+    /**
+     * Bounding box of the voxels (inside the block): what the crosshair hits. Gaps and holes in a design
+     * still count as the piece, so a one-voxel gap is not a miss.
+     */
+    static VoxelShape boundingBox(VoxelGrid<BlockState> g) {
+        byte[] v = g.raw();
+        int x0 = 16, y0 = 16, z0 = 16, x1 = -1, y1 = -1, z1 = -1;
+        for (int i = 0; i < v.length; i++) {
+            if (v[i] == 0) continue;
+            int x = dev.chysalis.voxel.Voxels.x(i), y = dev.chysalis.voxel.Voxels.y(i), z = dev.chysalis.voxel.Voxels.z(i);
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); z0 = Math.min(z0, z);
+            x1 = Math.max(x1, x); y1 = Math.max(y1, y); z1 = Math.max(z1, z);
+        }
+        if (x1 < 0) return Shapes.empty();
+        return Shapes.box(x0 / 16.0, y0 / 16.0, z0 / 16.0, (x1 + 1) / 16.0, (y1 + 1) / 16.0, (z1 + 1) / 16.0);
     }
 
     static VoxelShape buildShape(VoxelGrid<BlockState> g) {

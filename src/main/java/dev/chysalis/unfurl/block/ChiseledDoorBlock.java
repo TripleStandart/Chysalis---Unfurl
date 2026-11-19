@@ -55,6 +55,7 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
 
     @Override
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
+        if (design.animated()) return frameGrid(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
         VoxelGrid<BlockState> c = design.cell(0, state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
         boolean right = state.getValue(HINGE) == DoorHingeSide.RIGHT;
         byte[] d = canonical(design, c);
@@ -100,6 +101,18 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
         return cells;
     }
 
+    /**
+     * One drawn frame of an animated design for this part, in world orientation: no swing maths, the frame
+     * is shown as drawn (handle convention and hinge mirror as for still designs).
+     */
+    public static VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+        int j = state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0;
+        VoxelGrid<BlockState> c = design.cell(frame, 0, j, 0);
+        boolean handleLeft = Orient.handleOnLeft(cellsOf(design));
+        byte[] v = Orient.doorClosed(Orient.doorCanonical(c.raw(), handleLeft), state.getValue(HINGE) == DoorHingeSide.RIGHT);
+        return Pieces.withVoxels(c, Orient.toWorld(v, front(state)));
+    }
+
     /** A cell of the design with the handle on the builder's right (see {@link Orient#handleOnLeft}). */
     public static byte[] canonical(Design design, VoxelGrid<BlockState> cell) {
         return Orient.doorCanonical(cell.raw(), Orient.handleOnLeft(cellsOf(design)));
@@ -117,7 +130,7 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Pieces.shape(level, pos, state);
+        return Pieces.outline(level, pos, state); // bounding box: easy to click
     }
 
     @Override

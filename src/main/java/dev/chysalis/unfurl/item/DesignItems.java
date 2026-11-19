@@ -31,6 +31,10 @@ final class DesignItems {
         Map<BlockState, Integer> counts = d.materialCounts();
         tooltip.accept(Component.translatable("item.unfurl.design.bits", d.bitCount(), counts.size())
                 .withStyle(ChatFormatting.DARK_GRAY));
+        if (d.animated()) {
+            tooltip.accept(Component.translatable("item.unfurl.design.anim", d.animation().states(), d.frameCount())
+                    .withStyle(ChatFormatting.AQUA));
+        }
         List<Map.Entry<BlockState, Integer>> order = new ArrayList<>(counts.entrySet());
         order.sort((a, b) -> b.getValue() - a.getValue());
         int shown = 0;

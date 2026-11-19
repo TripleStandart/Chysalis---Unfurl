@@ -9,6 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 /** Client -> server: a button in the Joinery Bench screen. The server checks distance and everything else. */
 public record BenchPayload(BlockPos pos, int op, int arg) implements CustomPacketPayload {
     public static final int MODE = 1, TOGGLE_FRAME = 2, CRAFT = 3;
+    /** Animation controls: states / frames-between slider values, scrub position, previous / next state. */
+    public static final int SET_STATES = 4, SET_BETWEEN = 5, SCRUB = 6, PREV = 7, NEXT = 8;
 
     public static final Type<BenchPayload> TYPE = new Type<>(Unfurl.id("bench"));
 

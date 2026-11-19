@@ -126,11 +126,15 @@ public class BenchScreen extends Screen {
             }
         }
         y += 4;
-        for (String line : UiDraw.wrap(font, Component.translatable("unfurl.bench.howto").getString(), W - 16)) {
+        for (String line : UiDraw.wrap(font, howto(), W - 16)) {
             if (y > top + H - 36) break;
             UiDraw.text(g, font, line, left + 8, y, 0xFF888888);
             y += 10;
         }
+    }
+
+    private static String howto() {
+        return Component.translatable("unfurl.bench.howto").getString() + " " + Component.translatable("unfurl.bench.howto_anim").getString();
     }
 
     private static String frameSize(PieceKind kind) {
@@ -142,7 +146,7 @@ public class BenchScreen extends Screen {
         int h = 10 * UiDraw.wrap(font, frameSize(kind), W - 16).size() + 2;
         h += 10 * UiDraw.wrap(font, Component.translatable("unfurl.hint." + kind.id()).getString(), W - 16).size() + 4;
         h += 11 * kind.cells() + 4;
-        h += 10 * UiDraw.wrap(font, Component.translatable("unfurl.bench.howto").getString(), W - 16).size();
+        h += 10 * UiDraw.wrap(font, howto(), W - 16).size();
         return h + 6;
     }
 
