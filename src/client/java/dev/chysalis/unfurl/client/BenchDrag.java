@@ -70,7 +70,7 @@ public final class BenchDrag {
     private static void tick() {
         if (pos == null) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.screen != null || !mc.options.keyUse.isDown()
+        if (mc.level == null || mc.player == null || !mc.options.keyUse.isDown()
                 || !(mc.level.getBlockState(pos).getBlock() instanceof JoineryBenchBlock)
                 || mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > MAX_DIST * MAX_DIST) {
             pos = null;

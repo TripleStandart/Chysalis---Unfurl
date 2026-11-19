@@ -14,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -38,6 +37,11 @@ public final class BenchKnobs {
 
     public static void init() {
         LevelRenderEvents.COLLECT_SUBMITS.register(BenchKnobs::submit);
+    }
+
+    private static Block block(String id) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.withDefaultNamespace(id));
     }
 
     private static ChysalisRender.Mesh cube(ClientLevel level, Block block) {
@@ -79,11 +83,11 @@ public final class BenchKnobs {
                 pose.translate(0.5f, 0.5f, 0.5f);
                 pose.mulPose(new Matrix4f().rotationY((float) Math.toRadians(-90.0 * turns)));
                 pose.translate(-0.5f, -0.5f, -0.5f);
-                knob(ctx, pose, cube(level, Blocks.RED_CONCRETE), front,
+                knob(ctx, pose, cube(level, block("red_concrete")), front,
                         BenchControls.STATES_X - 1.25, BenchControls.statesKnobY(states) - 0.75, -1.0, 2.5, 1.5, 1.0);
-                knob(ctx, pose, cube(level, Blocks.YELLOW_CONCRETE), front,
+                knob(ctx, pose, cube(level, block("yellow_concrete")), front,
                         BenchControls.BETWEEN_X - 1.25, BenchControls.betweenKnobY(between) - 0.75, -1.0, 2.5, 1.5, 1.0);
-                knob(ctx, pose, cube(level, Blocks.LIGHT_BLUE_CONCRETE), side,
+                knob(ctx, pose, cube(level, block("light_blue_concrete")), side,
                         -1.0, BenchControls.SCRUB_Y - 1.25, BenchControls.scrubKnobZ(Math.min(scrub, between + 1), between) - 0.75,
                         1.0, 2.5, 1.5);
                 pose.popPose();
