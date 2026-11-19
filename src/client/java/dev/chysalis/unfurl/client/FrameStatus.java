@@ -1,6 +1,6 @@
 package dev.chysalis.unfurl.client;
 
-import dev.chysalis.logic.ChiselRules;
+import dev.chysalis.api.ChysalisApi;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,9 +18,9 @@ enum FrameStatus {
     static FrameStatus of(Level level, BlockPos pos) {
         BlockState st = level.getBlockState(pos);
         if (st.isAir()) return EMPTY;
-        if (ChiselRules.isChiseled(st)) return USABLE;
+        if (ChysalisApi.isChiseled(st)) return USABLE;
         try {
-            return ChiselRules.whyNot(level, pos, st, true) == null ? USABLE : BLOCKED;
+            return ChysalisApi.whyNotChiselable(level, pos, st, true) == null ? USABLE : BLOCKED;
         } catch (RuntimeException e) {
             return BLOCKED;
         }

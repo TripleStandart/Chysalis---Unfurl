@@ -1,6 +1,6 @@
 package dev.chysalis.unfurl.client;
 
-import dev.chysalis.client.render.UnfurlBridge;
+import dev.chysalis.api.client.ChysalisRender;
 import dev.chysalis.unfurl.Unfurl;
 import dev.chysalis.unfurl.block.PieceBlock;
 import dev.chysalis.voxel.VoxelGrid;
@@ -20,7 +20,7 @@ import java.util.function.Predicate;
 /**
  * Terrain model of chiseled doors, trapdoors and beds: wraps the empty JSON model and emits the part's
  * voxel grid (from the block entity's render data, already oriented for the block state) through
- * Chysalis' mesher. Opening a door changes the block state, so the chunk re-meshes with the open grid.
+ * Chysalis' public rendering API. Opening a door changes the block state, so the chunk re-meshes with the open grid.
  */
 public final class PieceModel extends WrapperBlockStateModel {
     private static volatile boolean warned;
@@ -41,7 +41,7 @@ public final class PieceModel extends WrapperBlockStateModel {
         try {
             Object data = blockView.getBlockEntityRenderData(pos);
             if (data instanceof VoxelGrid<?> g) {
-                UnfurlBridge.emitGrid((VoxelGrid<BlockState>) g, emitter, blockView, pos, cullTest::test);
+                ChysalisRender.emitBlock((VoxelGrid<BlockState>) g, emitter, blockView, pos, cullTest::test);
             }
         } catch (Throwable t) {
             // never break the chunk build because of one block

@@ -1,8 +1,6 @@
 package dev.chysalis.unfurl.net;
 
-import dev.chysalis.logic.ChiselOps;
-import dev.chysalis.logic.ChiselRules;
-import dev.chysalis.logic.ServerCompat;
+import dev.chysalis.api.ChysalisApi;
 import dev.chysalis.unfurl.block.BenchFrame;
 import dev.chysalis.unfurl.block.JoineryBenchBlock;
 import dev.chysalis.unfurl.block.JoineryBenchBlockEntity;
@@ -76,9 +74,9 @@ public final class BenchOps {
             if (st.isAir()) {
                 g = VoxelGrid.empty();
             } else {
-                g = ChiselOps.read(level, wp, true);
+                g = ChysalisApi.readBits(level, wp, true);
                 if (g == null) {
-                    Component why = ChiselRules.whyNot(level, wp, st, true);
+                    Component why = ChysalisApi.whyNotChiselable(level, wp, st, true);
                     return Capture.fail(Component.translatable("unfurl.msg.cant_use", st.getBlock().getName(),
                             why == null ? Component.empty() : why));
                 }
@@ -102,13 +100,25 @@ public final class BenchOps {
         if (!player.mayBuild()) return;
         Capture cap = capture(level, benchPos, bench.mode(), player);
         if (cap.design() == null) {
-            ServerCompat.actionBar(player, cap.error());
+            actionBar(player, cap.error());
             return;
         }
         for (BlockPos wp : cap.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         ItemStack out = Pieces.stackOf(cap.design());
-        if (!player.getInventory().add(out)) ServerCompat.dropAt(player, out);
+        if (!player.getInventory().add(out)) dropAt(player, out);
         level.playSound(null, benchPos, SoundType.WOOD.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 0.8f);
-        ServerCompat.actionBar(player, Component.translatable("unfurl.msg.crafted", out.getHoverName()));
+        actionBar(player, Component.translatable("unfurl.msg.crafted", out.getHoverName()));
+    }
+
+    private static void actionBar(net.minecraft.world.entity.player.Player player, Component msg) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(msg));
+        }
+    }
+
+    private static void dropAt(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack) {
+        var e = new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX(), player.getY() + 0.5, player.getZ(), stack);
+        e.setNoPickUpDelay();
+        player.level().addFreshEntity(e);
     }
 }

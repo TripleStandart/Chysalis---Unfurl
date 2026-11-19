@@ -3,7 +3,7 @@ package dev.chysalis.unfurl.design;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.chysalis.block.ChiselCodecs;
+import dev.chysalis.api.ChysalisApi;
 import dev.chysalis.voxel.VoxelGrid;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -77,7 +77,7 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
 
     public static final Codec<Design> CODEC = RecordCodecBuilder.<Design>create(i -> i.group(
             KIND.fieldOf("kind").forGetter(Design::kind),
-            ChiselCodecs.GRID.listOf().fieldOf("cells").forGetter(Design::cells)
+            ChysalisApi.GRID_CODEC.listOf().fieldOf("cells").forGetter(Design::cells)
     ).apply(i, (kind, cells) -> new Design(kind, fit(kind, cells))));
 
     public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);

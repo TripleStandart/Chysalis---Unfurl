@@ -4,7 +4,7 @@
 
 ## Download
 
-Jars are on the [Releases page](https://github.com/TripleStandart/Chysalis---Unfurl/releases). Put the jar in `mods` together with **Chysalis 0.2.6 or newer** and Fabric API.
+Jars are on the [Releases page](https://github.com/TripleStandart/Chysalis---Unfurl/releases). Put the jar in `mods` together with **Chysalis 0.3.1 or newer** and Fabric API.
 
 **Making a release:** raise `mod_version` in `gradle.properties` and push to `main`. GitHub Actions builds, runs the tests and the server smoke test, and publishes `v<mod_version>`.
 
@@ -50,14 +50,14 @@ Planned order; each step keeps the previous ones working.
 
 More ideas that fit the same machinery: chiseled **fence gates**, **buttons / levers / pressure plates** (a pressed state), **chests and barrels** with a chiseled look (storage block entity under the design), **lamps** that switch between a lit and unlit state with light emission, **item frames / shelves** (display spots), **signs** with a chiseled board, and **drawbridges / hatches** driven by redstone with animation.
 
-Before 2 lands, two Chysalis-side improvements would help: a small public rendering API (Unfurl currently reaches Chysalis' mesher through a class in Chysalis' package, see `UnfurlBridge`), and 3D item previews for design items (Chysalis' new item preview renderer could draw a design's cells).
+Unfurl only talks to Chysalis through its public add-on API (`dev.chysalis.api`, see `docs/CHYSALIS_API.md`), so Chysalis can change its internals without breaking Unfurl.
 
 ## How it works
 
 * `design/` — `Design` (kind + one voxel grid per frame cell, canonical orientation), `Orient` (canonical <-> world rotations, unit-tested).
 * `block/` — `ChiseledDoorBlock` / `ChiseledTrapdoorBlock` / `ChiseledBedBlock` extend vanilla's `DoorBlock` / `TrapDoorBlock` / `BedBlock`, so vanilla keeps doing everything a door, trapdoor or bed does (vanilla often checks by class). Each part's `PieceBlockEntity` holds the whole design and derives its own voxels from the block state (facing, hinge, half, open), cached per state.
 * `JoineryBenchBlock` + `BenchFrame` + `net/BenchOps` — frame layout and capture (reuses Chysalis' `ChiselOps.read`, so every block Chysalis accepts is accepted here).
-* Client — `PieceModel` wraps the block models and emits the part's grid through Chysalis' `BakedShape` (`UnfurlBridge`); `FrameOverlay` draws the frame outline; `BenchScreen`.
+* Client — `PieceModel` wraps the block models and emits the part's grid with `ChysalisRender.emitBlock`; `FrameOverlay` draws the frame outline (`ChysalisRender.outline`, cached per bench); `DesignPreview` gives design items 3D icons (`ChysalisRender.registerItemPreview`); `BenchScreen` (own `UiDraw`).
 
 ## Building
 
