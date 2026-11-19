@@ -60,8 +60,11 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
             level.setBlock(pos, next, Block.UPDATE_ALL);
             level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LEVER_CLICK, net.minecraft.sounds.SoundSource.BLOCKS,
                     0.3f, next.getValue(BUILDING) ? 0.6f : 0.5f);
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                    next.getValue(BUILDING) ? "unfurl.bench.mode_build" : "unfurl.bench.mode_menu"), true);
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                        net.minecraft.network.chat.Component.translatable(
+                                next.getValue(BUILDING) ? "unfurl.bench.mode_build" : "unfurl.bench.mode_menu")));
+            }
         }
         return InteractionResult.SUCCESS;
     }
