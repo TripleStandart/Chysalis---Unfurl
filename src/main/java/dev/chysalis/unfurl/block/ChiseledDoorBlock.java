@@ -32,8 +32,9 @@ import java.util.List;
  * swaps the 3/16 panel for the design's voxels.
  *
  * <p>The design is built with the hinge on the builder's left. A right-hinged door is the mirror image.
- * Opening turns the voxels a quarter turn about the block's vertical centre line, which is exactly how a
- * vanilla door's open shape relates to its closed one, so a thin panel ends up along the hinge side.
+ * Opening swings the voxels about the hinge edge and lays them against the hinge side (see
+ * {@link Orient#doorOpen}): the handle stays at the free edge. Placement (facing from the player's view,
+ * hinge from the click position and the neighbours) is vanilla's.
  */
 public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBlock {
     public ChiseledDoorBlock(Properties properties) {
@@ -54,13 +55,25 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
         VoxelGrid<BlockState> c = design.cell(0, state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
         boolean right = state.getValue(HINGE) == DoorHingeSide.RIGHT;
-        byte[] v = c.raw();
-        if (right) v = VoxelTransforms.mirror(v, Voxels.AXIS_X);
-        // closed panel (front) -> along the hinge side: left hinge turns clockwise seen from above
-        if (state.getValue(OPEN)) v = VoxelTransforms.rotate(v, Voxels.AXIS_Y, right ? 1 : 3);
+        byte[] v = state.getValue(OPEN) ? Orient.doorOpen(c.raw(), right, backZ(design)) : Orient.doorClosed(c.raw(), right);
         // the design's front faces the player who placed it (vanilla FACING = their view direction)
-        v = Orient.toWorld(v, state.getValue(FACING).getOpposite().get2DDataValue());
+        v = Orient.toWorld(v, front(state));
         return Pieces.withVoxels(c, v);
+    }
+
+    /** Horizontal direction (2D data value) the design's front faces. */
+    public static int front(BlockState state) {
+        return state.getValue(FACING).getOpposite().get2DDataValue();
+    }
+
+    /** Back-most occupied z over both halves, so both halves swing and shift together. */
+    public static int backZ(Design design) {
+        int lo = 16;
+        for (VoxelGrid<BlockState> g : design.cells()) {
+            int[] e = Orient.extent(g.raw(), Voxels.AXIS_Z);
+            if (e[0] >= 0) lo = Math.min(lo, e[0]);
+        }
+        return lo > 15 ? 0 : lo;
     }
 
     @Override

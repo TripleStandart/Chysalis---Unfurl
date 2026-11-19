@@ -1,8 +1,34 @@
 {
   "variants": {
-    "facing=north": { "model": "unfurl:block/joinery_bench" },
-    "facing=east": { "model": "unfurl:block/joinery_bench", "y": 90 },
-    "facing=south": { "model": "unfurl:block/joinery_bench", "y": 180 },
-    "facing=west": { "model": "unfurl:block/joinery_bench", "y": 270 }
+    "building=false,facing=north": {
+      "model": "unfurl:block/joinery_bench"
+    },
+    "building=true,facing=north": {
+      "model": "unfurl:block/joinery_bench_build"
+    },
+    "building=false,facing=east": {
+      "model": "unfurl:block/joinery_bench",
+      "y": 90
+    },
+    "building=true,facing=east": {
+      "model": "unfurl:block/joinery_bench_build",
+      "y": 90
+    },
+    "building=false,facing=south": {
+      "model": "unfurl:block/joinery_bench",
+      "y": 180
+    },
+    "building=true,facing=south": {
+      "model": "unfurl:block/joinery_bench_build",
+      "y": 180
+    },
+    "building=false,facing=west": {
+      "model": "unfurl:block/joinery_bench",
+      "y": 270
+    },
+    "building=true,facing=west": {
+      "model": "unfurl:block/joinery_bench_build",
+      "y": 270
+    }
   }
 }

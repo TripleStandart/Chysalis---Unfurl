@@ -6,7 +6,9 @@ import net.fabricmc.api.ClientModInitializer;
 public final class UnfurlClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        PieceModel.register();
+        // pieces are drawn by a block entity renderer (instant state changes, swing animation)
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(
+                dev.chysalis.unfurl.registry.UnfurlBlocks.PIECE_ENTITY, PieceRenderer::new);
         FrameOverlay.init();
         UnfurlHooks.openBench = pos -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new BenchScreen(pos));
         DesignPreview.register();

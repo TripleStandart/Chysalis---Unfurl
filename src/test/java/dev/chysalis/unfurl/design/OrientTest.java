@@ -86,4 +86,62 @@ class OrientTest {
         assertEquals(1, PieceKind.BED.index(0, 0, 1));
         assertEquals(2, PieceKind.BED.cells());
     }
+
+    // ---- doors and trapdoors (handle / thick edge must not jump when opening) ----
+
+    /** A door panel at the front (z 13..15) with a knob voxel at the builder's right, sticking out back. */
+    private static byte[] doorWithKnob() {
+        byte[] v = slabZ(13, 16);
+        v[Voxels.index(13, 8, 12)] = 1; // knob near the free (right) edge
+        return v;
+    }
+
+    @Test
+    void leftDoorOpensWithHingeAtFrontAndKnobAtTheBack() {
+        byte[] d = doorWithKnob();
+        int zmin = Orient.extent(d, Voxels.AXIS_Z)[0];
+        assertEquals(12, zmin);
+        byte[] open = Orient.doorOpen(d, false, zmin);
+        // panel against the hinge side (west, x small): front panel voxel at the hinge end stays at the front
+        assertEquals(1, open[Voxels.index(1, 0, 15)], "hinge end stays at the front");
+        assertEquals(0, open[Voxels.index(14, 0, 15)], "nothing left on the far side");
+        // knob: x 13 -> z' = 2 (back, free edge), z 12 -> x' = 0
+        assertEquals(1, open[Voxels.index(0, 8, 2)], "knob moves with the free edge");
+        assertEquals(Orient.extent(d, Voxels.AXIS_X)[1] - Orient.extent(d, Voxels.AXIS_X)[0],
+                Orient.extent(open, Voxels.AXIS_Z)[1] - Orient.extent(open, Voxels.AXIS_Z)[0]);
+    }
+
+    @Test
+    void rightDoorIsTheMirrorImage() {
+        byte[] d = doorWithKnob();
+        int zmin = Orient.extent(d, Voxels.AXIS_Z)[0];
+        assertArrayEquals(VoxelTransforms.mirror(Orient.doorOpen(d, false, zmin), Voxels.AXIS_X), Orient.doorOpen(d, true, zmin));
+        byte[] closed = Orient.doorClosed(d, true);
+        assertEquals(1, closed[Voxels.index(2, 8, 12)], "right hinge: knob on the left");
+    }
+
+    @Test
+    void trapdoorThickFarEdgeEndsAtTheBottom() {
+        byte[] d = slabY(0, 2);
+        for (int x = 0; x < 16; x++) d[Voxels.index(x, 2, 0)] = 1; // thicker row along the far (hinge) edge
+        int ymax = Orient.extent(d, Voxels.AXIS_Y)[1];
+        byte[] open = Orient.trapdoorOpen(d, false, ymax);
+        // far edge row (z 0) -> bottom (y' 0); stands against the far side (z' small)
+        assertEquals(1, open[Voxels.index(5, 0, 0)], "thick row at the bottom");
+        assertEquals(1, open[Voxels.index(5, 0, 2)], "...and it is the thick part");
+        assertEquals(0, open[Voxels.index(5, 15, 0)], "the thin free edge is at the top");
+        assertEquals(1, open[Voxels.index(5, 15, 2)]);
+        assertEquals(0, open[Voxels.index(5, 8, 8)], "nothing in the middle of the block");
+    }
+
+    @Test
+    void topTrapdoorKeepsHingeFar() {
+        byte[] d = slabY(0, 2);
+        byte[] closed = Orient.trapdoorClosed(d, true);
+        assertEquals(1, closed[Voxels.index(3, 15, 3)]);
+        assertEquals(0, closed[Voxels.index(3, 0, 3)]);
+        byte[] open = Orient.trapdoorOpen(d, true, 1);
+        assertEquals(1, open[Voxels.index(3, 8, 0)]);
+        assertEquals(0, open[Voxels.index(3, 8, 8)]);
+    }
 }
