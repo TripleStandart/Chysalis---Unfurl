@@ -82,8 +82,8 @@ public final class Orient {
      */
     public static byte[] doorOpen(byte[] canonical, boolean rightHinge, int zmin) {
         int zm = Math.max(0, zmin);
-        byte[] v = VoxelTransforms.transform(canonical, (x, y, z, o) -> {
-            o[0] = clamp(z - zm);
+        byte[] v = remap(canonical, (x, y, z, o) -> {
+            o[0] = z - zm;
             o[1] = y;
             o[2] = 15 - x;
         });
@@ -106,15 +106,23 @@ public final class Orient {
      */
     public static byte[] trapdoorOpen(byte[] canonical, boolean top, int ymax) {
         int ym = Math.max(0, ymax);
-        byte[] v = VoxelTransforms.transform(canonical, (x, y, z, o) -> {
+        byte[] v = remap(canonical, (x, y, z, o) -> {
             o[0] = x;
             o[1] = z;
-            o[2] = clamp(ym - y);
+            o[2] = ym - y;
         });
         return top ? VoxelTransforms.rotate(v, Voxels.AXIS_Z, 2) : v;
     }
 
-    private static int clamp(int c) {
-        return Math.max(0, Math.min(15, c));
+    /** Moves every filled voxel (only those: the mappings are not onto the whole cube); outside = dropped. */
+    private static byte[] remap(byte[] v, VoxelTransforms.Mapping fn) {
+        byte[] out = new byte[Voxels.SIZE];
+        int[] d = new int[3];
+        for (int i = 0; i < Voxels.SIZE; i++) {
+            if (v[i] == 0) continue;
+            fn.map(Voxels.x(i), Voxels.y(i), Voxels.z(i), d);
+            if (Voxels.inside(d[0], d[1], d[2])) out[Voxels.index(d[0], d[1], d[2])] = v[i];
+        }
+        return out;
     }
 }
