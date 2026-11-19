@@ -26,6 +26,11 @@ public final class Pieces {
         return level.getBlockEntity(pos) instanceof PieceBlockEntity be ? be.shape(state) : Shapes.block();
     }
 
+    /** Click / outline shape: the bounding box of the part's voxels (exact collision stays in {@link #shape}). */
+    public static VoxelShape outline(BlockGetter level, BlockPos pos, BlockState state) {
+        return level.getBlockEntity(pos) instanceof PieceBlockEntity be ? be.outline(state) : Shapes.block();
+    }
+
     /** The item carrying the whole design (only one part of a multi-block piece should call this). */
     public static List<ItemStack> drops(LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);

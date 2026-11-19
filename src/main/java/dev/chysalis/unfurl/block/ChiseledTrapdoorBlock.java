@@ -51,12 +51,20 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
 
     @Override
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
+        if (design.animated()) return frameGrid(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
         VoxelGrid<BlockState> c = design.cell(0, 0, 0);
         boolean top = state.getValue(HALF) == Half.TOP;
         byte[] v = state.getValue(OPEN) ? Orient.trapdoorOpen(c.raw(), top, topY(c))
                 : Orient.trapdoorClosed(c.raw(), top);
         v = Orient.toWorld(v, front(state));
         return Pieces.withVoxels(c, v);
+    }
+
+    /** One drawn frame of an animated design, in world orientation (upper half: turned over sideways). */
+    public static VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+        VoxelGrid<BlockState> c = design.cell(frame, 0, 0, 0);
+        byte[] v = Orient.trapdoorClosed(c.raw(), state.getValue(HALF) == Half.TOP);
+        return Pieces.withVoxels(c, Orient.toWorld(v, front(state)));
     }
 
     /** Horizontal direction (2D data value) the design's front faces (vanilla FACING points at the placer). */
@@ -71,7 +79,7 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return Pieces.shape(level, pos, state);
+        return Pieces.outline(level, pos, state); // bounding box: easy to click
     }
 
     @Override

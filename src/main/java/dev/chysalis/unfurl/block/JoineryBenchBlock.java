@@ -19,9 +19,10 @@ import net.minecraft.world.phys.BlockHitResult;
  * Chysalis tools, then press Craft in the bench screen: the frame's blocks become one design item.
  * The bench faces the player who placed it; the frame is laid out from that player's point of view.
  * The lever on its front switches between menu mode (right-click opens the screen) and building mode
- * (right-clicks reach the item in hand, so you can build on top of the bench).
+ * (right-clicks reach the item in hand, so you can build on top of the bench). The sliders and buttons
+ * ({@link BenchControls}) set up and step through animation frames.
  */
-public class JoineryBenchBlock extends HorizontalDirectionalBlock implements EntityBlock {
+public class JoineryBenchBlock extends HorizontalDirectionalBlock implements EntityBlock, dev.chysalis.api.ToolTarget {
     /**
      * Mode switch (the lever on the front): false = menu mode (right-click opens the bench screen),
      * true = building mode (right-clicks go to the item in hand, so blocks, bits and tools work on the
@@ -29,9 +30,6 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
      */
     public static final net.minecraft.world.level.block.state.properties.BooleanProperty BUILDING =
             net.minecraft.world.level.block.state.properties.BooleanProperty.create("building");
-
-    /** Lever area on the front face in model pixels (x along the face from its left as modelled, y up). */
-    private static final double LEVER_X0 = 10.5, LEVER_X1 = 14.5, LEVER_Y0 = 4.5, LEVER_Y1 = 13.5;
 
     public JoineryBenchBlock(Properties properties) {
         super(properties);
@@ -41,17 +39,6 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, BUILDING);
-    }
-
-    /** True if the click hit the lever on the front face. */
-    static boolean onLever(BlockState state, BlockPos pos, BlockHitResult hit) {
-        net.minecraft.core.Direction front = state.getValue(FACING);
-        if (hit.getDirection() != front) return false;
-        net.minecraft.world.phys.Vec3 p = hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
-        // the model's +x axis points to FACING's clockwise neighbour (blockstate y-rotation)
-        net.minecraft.core.Direction ax = front.getClockWise();
-        double u = ((p.x - 0.5) * ax.getStepX() + (p.z - 0.5) * ax.getStepZ() + 0.5) * 16, v = p.y * 16;
-        return u >= LEVER_X0 && u <= LEVER_X1 && v >= LEVER_Y0 && v <= LEVER_Y1;
     }
 
     private static InteractionResult flip(BlockState state, Level level, BlockPos pos, Player player) {
@@ -72,12 +59,47 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
     @Override
     protected InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
-        if (onLever(state, pos, hit)) return flip(state, level, pos, player);
+        InteractionResult r = control(state, level, pos, player, hit);
+        if (r != null) return r;
         // building mode: the item in hand acts (places blocks on the bench, Chysalis tools ...)
         if (state.getValue(BUILDING)) return InteractionResult.PASS;
         return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
+    /**
+     * Chysalis tools work on the bench in building mode (bits go onto its top, into the build frame),
+     * except on the controls, which keep their click.
+     */
+    @Override
+    public boolean acceptsChysalisTools(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockHitResult hit) {
+        return state.getValue(BUILDING) && BenchControls.at(state, pos, hit) == null;
+    }
+
+    /** Lever, buttons and sliders; null if the click missed them. */
+    private static InteractionResult control(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        BenchControls.Hit h = BenchControls.at(state, pos, hit);
+        if (h == null) return null;
+        switch (h.control()) {
+            case LEVER -> {
+                return flip(state, level, pos, player);
+            }
+            case PREV, NEXT -> {
+                if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
+                        && sp.mayBuild() && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {
+                    dev.chysalis.unfurl.net.BenchOps.step(sp, (net.minecraft.server.level.ServerLevel) level, pos, be,
+                            h.control() == BenchControls.Control.NEXT);
+                }
+                level.playSound(player, pos, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.3f, 1.4f);
+                return InteractionResult.SUCCESS;
+            }
+            default -> {
+                // sliders: the client grabs the knob and drags it (view locked); values arrive as payloads
+                if (level.isClientSide()) UnfurlHooks.grabSlider.accept(pos, h);
+                return InteractionResult.SUCCESS;
+            }
+        }
+    }
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
@@ -90,9 +112,20 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (onLever(state, pos, hit)) return flip(state, level, pos, player);
+        InteractionResult r = control(state, level, pos, player, hit);
+        if (r != null) return r;
         if (state.getValue(BUILDING)) return InteractionResult.PASS;
         if (level.isClientSide()) UnfurlHooks.openBench.accept(pos);
         return InteractionResult.SUCCESS;
+    }
+
+    /** Breaking the bench hands back the bits of stored animation frames. */
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
+                && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {
+            dev.chysalis.unfurl.net.BenchOps.refundStored(sp, be);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 }

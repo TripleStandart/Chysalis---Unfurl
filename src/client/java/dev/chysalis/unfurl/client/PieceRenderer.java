@@ -51,10 +51,19 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         Design design;
         final Map<BlockState, ChysalisRender.Mesh> meshes = new HashMap<>();
         final Map<BlockState, ChysalisRender.Mesh> closedLocal = new HashMap<>();
+        /** Animated designs: frame meshes per (closed state, frame). */
+        final Map<FrameKey, ChysalisRender.Mesh> frames = new HashMap<>();
         BlockState shown;
         float from, to = -1;
         long start;
+        long duration = SWING_MS;
+        boolean linear;
     }
+
+    record FrameKey(BlockState closed, int frame) {}
+
+    /** Playback time per drawn frame of an animated design (the whole opening takes at least SWING_MS). */
+    static final long FRAME_MS = 55;
 
     /** Hinge geometry of one closed state, in block units of the local (unrotated) space. */
     record Swing(int turns, float px, float py, float pz, int axis, float degrees, float sx, float sy, float sz) {}
@@ -81,6 +90,10 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         if (c == null) {
             c = new Cache();
             c.design = d;
+            if (d.animated()) {
+                c.duration = Math.max(SWING_MS, d.openFrame() * FRAME_MS);
+                c.linear = true; // drawn frames are evenly spaced in time
+            }
             be.clientCache = c;
         }
         var view = ChysalisRender.view(be.getLevel());
@@ -97,7 +110,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
         c.shown = st;
         float t = current(c, now);
-        boolean animating = open >= 0 && c.start != 0 && now - c.start < SWING_MS && t != open;
+        boolean animating = open >= 0 && c.start != 0 && now - c.start < c.duration && t != open;
         if (open >= 0 && AnimatedDoorsCompat.LOADED) {
             // AnimatedDoors installed and swinging this block: follow it (its duration, easing, linked
             // double doors) and drop Unfurl's own swing for this change
@@ -107,6 +120,14 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 t = ad;
                 animating = ad != open;
             }
+        }
+        if (d.animated() && open >= 0) {
+            // drawn animation: show the frame for this point of the opening (the last frame is the open look)
+            BlockState closedState = withOpen(st, false);
+            int f = Math.round((animating ? t : open) * d.openFrame());
+            state.mesh = c.frames.computeIfAbsent(new FrameKey(closedState, f),
+                    k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos()));
+            return;
         }
         if (animating) {
             BlockState closedState = withOpen(st, false);
@@ -175,9 +196,15 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     private static float current(Cache c, long now) {
         if (c.start == 0) return c.to;
-        float p = Math.min(1f, (now - c.start) / (float) SWING_MS);
-        float e = p * p * (3 - 2 * p); // ease in-out
+        float p = Math.min(1f, (now - c.start) / (float) c.duration);
+        float e = c.linear ? p : p * p * (3 - 2 * p); // ease in-out for swings
         return c.from + (c.to - c.from) * e;
+    }
+
+    /** Frame f of an animated design for a placed piece (world orientation). */
+    static VoxelGrid<BlockState> frameGrid(Design d, BlockState closed, int f) {
+        if (closed.getBlock() instanceof ChiseledDoorBlock) return ChiseledDoorBlock.frameGrid(d, closed, f);
+        return ChiseledTrapdoorBlock.frameGrid(d, closed, f);
     }
 
     /** The closed cell in local space (before the facing turn). */

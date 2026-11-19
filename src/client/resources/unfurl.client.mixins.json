@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.chysalis.unfurl.client.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "EntityTurnMixin",
+    "compat.AnimatedDoorsHideMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

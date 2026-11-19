@@ -20,8 +20,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * The bench's settings: what the frame builds (door, trapdoor, bed) and whether its outline is shown.
- * Planned: captured states / animation frames of multi-state pieces will live here too.
+ * The bench's settings: what the frame builds (door, trapdoor, bed) and whether its outline is shown,
+ * plus the animation being drawn: number of states, frames between two states, the frame shown in the
+ * build frame right now, and every other frame (canonical cells, kept here while another frame is in the
+ * world). Only the small settings are sent to clients; the stored frames stay on the server.
  */
 public class JoineryBenchBlockEntity extends BlockEntity {
     /** Benches loaded on the client, for the frame outline (client thread only). */
@@ -29,6 +31,13 @@ public class JoineryBenchBlockEntity extends BlockEntity {
 
     private PieceKind mode = PieceKind.DOOR;
     private boolean showFrame = true;
+    private int states = 2, between = 0, frame = 0;
+    /** Frames not in the world right now: frame index -> canonical cells (server). */
+    private final java.util.Map<Integer, java.util.List<dev.chysalis.voxel.VoxelGrid<BlockState>>> stored = new java.util.TreeMap<>();
+
+    private static final com.mojang.serialization.Codec<java.util.Map<Integer, java.util.List<dev.chysalis.voxel.VoxelGrid<BlockState>>>> FRAMES =
+            com.mojang.serialization.Codec.unboundedMap(com.mojang.serialization.Codec.STRING.xmap(Integer::parseInt, String::valueOf),
+                    dev.chysalis.api.ChysalisApi.GRID_CODEC.listOf());
 
     public JoineryBenchBlockEntity(BlockPos pos, BlockState state) {
         super(UnfurlBlocks.BENCH_ENTITY, pos, state);
@@ -47,12 +56,50 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         changed();
     }
 
+    public int states() { return states; }
+
+    public int between() { return between; }
+
+    /** Frame shown in the build frame (0 = state 0). */
+    public int frame() { return frame; }
+
+    public int frameCount() {
+        return dev.chysalis.unfurl.design.Design.Animation.frameCount(states, between);
+    }
+
+    /** State the current frame belongs to (the state at or before it). */
+    public int currentState() {
+        return frame / (between + 1);
+    }
+
+    /** Position of the current frame between its state (0) and the next state (between + 1). */
+    public int scrub() {
+        return frame % (between + 1);
+    }
+
+    /** True once the bench is used for an animation (another frame was ever shown). */
+    public boolean animating() {
+        return !stored.isEmpty() || frame != 0;
+    }
+
+    public java.util.Map<Integer, java.util.List<dev.chysalis.voxel.VoxelGrid<BlockState>>> stored() {
+        return stored;
+    }
+
+    /** Server: new layout + shown frame; stored frames are already re-indexed by the caller. */
+    public void setAnimation(int states, int between, int frame) {
+        this.states = states;
+        this.between = between;
+        this.frame = frame;
+        changed();
+    }
+
     public void setShowFrame(boolean show) {
         this.showFrame = show;
         changed();
     }
 
-    private void changed() {
+    public void changed() {
         setChanged();
         if (level != null && !level.isClientSide()) {
             BlockState st = getBlockState();
@@ -77,6 +124,10 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         super.saveAdditional(output);
         output.putString("mode", mode.id());
         output.putBoolean("show_frame", showFrame);
+        output.putInt("anim_states", states);
+        output.putInt("anim_between", between);
+        output.putInt("anim_frame", frame);
+        if (!stored.isEmpty()) output.store("anim_frames", FRAMES, stored);
     }
 
     @Override
@@ -85,11 +136,18 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         PieceKind k = PieceKind.byId(input.getStringOr("mode", "door"));
         mode = k == null ? PieceKind.DOOR : k;
         showFrame = input.getBooleanOr("show_frame", true);
+        states = Math.max(2, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_STATES, input.getIntOr("anim_states", 2)));
+        between = Math.max(0, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_BETWEEN, input.getIntOr("anim_between", 0)));
+        frame = Math.max(0, Math.min(frameCount() - 1, input.getIntOr("anim_frame", 0)));
+        stored.clear();
+        input.read("anim_frames", FRAMES).ifPresent(stored::putAll);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        tag.remove("anim_frames"); // clients only need the settings (knobs); frames stay on the server
+        return tag;
     }
 
     @Override
