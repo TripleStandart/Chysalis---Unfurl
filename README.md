@@ -4,7 +4,7 @@
 
 ## Download
 
-Jars are on the [Releases page](https://github.com/TripleStandart/Chysalis---Unfurl/releases). Put the jar in `mods` together with **Chysalis 0.3.1 or newer** and Fabric API.
+Jars are on the [Releases page](https://github.com/TripleStandart/Chysalis---Unfurl/releases). Put the jar in `mods` together with **Chysalis 0.3.1 or newer** (0.3.3 recommended) and Fabric API.
 
 **Making a release:** raise `mod_version` in `gradle.properties` and push to `main`. GitHub Actions builds, runs the tests and the server smoke test, and publishes `v<mod_version>`.
 
@@ -57,7 +57,7 @@ Unfurl only talks to Chysalis through its public add-on API (`dev.chysalis.api`,
 * `design/` — `Design` (kind + one voxel grid per frame cell, canonical orientation), `Orient` (canonical <-> world rotations, unit-tested).
 * `block/` — `ChiseledDoorBlock` / `ChiseledTrapdoorBlock` / `ChiseledBedBlock` extend vanilla's `DoorBlock` / `TrapDoorBlock` / `BedBlock`, so vanilla keeps doing everything a door, trapdoor or bed does (vanilla often checks by class). Each part's `PieceBlockEntity` holds the whole design and derives its own voxels from the block state (facing, hinge, half, open), cached per state.
 * `JoineryBenchBlock` + `BenchFrame` + `net/BenchOps` — frame layout and capture (reuses Chysalis' `ChiselOps.read`, so every block Chysalis accepts is accepted here).
-* Client — `PieceModel` wraps the block models and emits the part's grid with `ChysalisRender.emitBlock`; `FrameOverlay` draws the frame outline (`ChysalisRender.outline`, cached per bench); `DesignPreview` gives design items 3D icons (`ChysalisRender.registerItemPreview`); `BenchScreen` (own `UiDraw`).
+* Client — `PieceRenderer` (block entity renderer) draws each part from meshes built once per block state with `ChysalisRender.mesh` and animates opening / closing about the hinge; `FrameOverlay` draws the frame outline (`ChysalisRender.outline`, cached per bench); `DesignPreview` gives design items 3D icons (`ChysalisRender.registerItemPreview`); `BenchScreen` (own `UiDraw`).
 
 ## Building
 
