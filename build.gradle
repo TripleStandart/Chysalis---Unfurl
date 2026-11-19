@@ -11,6 +11,11 @@ base {
 
 repositories {
 	mavenCentral()
+	// AnimatedDoors (optional client compat, compile only)
+	exclusiveContent {
+		forRepository { maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
 }
 
 loom {
@@ -32,6 +37,8 @@ dependencies {
 	// Chysalis is not on a Maven repository: the release jar is kept in libs/ (private repo, CI can't build it).
 	// Replace the jar and chysalis_version together to build against a newer Chysalis.
 	implementation files("libs/chysalis-${project.chysalis_version}.jar")
+	// AnimatedDoors by Miraculixx (client only, optional): chiseled doors follow its swing (client/compat).
+	compileOnly "maven.modrinth:EuloLapn:${project.animated_doors_version}"
 
 	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
 	testImplementation 'org.junit.jupiter:junit-jupiter'

@@ -98,6 +98,16 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         c.shown = st;
         float t = current(c, now);
         boolean animating = open >= 0 && c.start != 0 && now - c.start < SWING_MS && t != open;
+        if (open >= 0 && AnimatedDoorsCompat.LOADED) {
+            // AnimatedDoors installed and swinging this block: follow it (its duration, easing, linked
+            // double doors) and drop Unfurl's own swing for this change
+            Float ad = AnimatedDoorsCompat.openAmount(be.getBlockPos(), st);
+            if (ad != null) {
+                c.start = 0;
+                t = ad;
+                animating = ad != open;
+            }
+        }
         if (animating) {
             BlockState closedState = withOpen(st, false);
             Swing swing = swing(d, closedState);
