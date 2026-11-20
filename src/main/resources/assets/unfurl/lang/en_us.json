@@ -45,5 +45,5 @@
   "unfurl.msg.empty_state": "State %s has no bits",
   "unfurl.msg.empty_cell_first": "Nothing built in the first state: %s",
   "unfurl.msg.crafted_anim": "Crafted %s (%s states, %s frames)",
-  "unfurl.bench.howto_anim": "Animation: the sliders on the front set the number of states and the frames between two states; the slider on the side scrubs from the current state to the next one, the buttons below it step between states. Click and drag a slider (the view stays still while you hold the button). Each frame is built in the frame like the design itself; frames you never drew copy the one before. State 1 is the closed look, the last state the open look."
+  "unfurl.bench.howto_anim": "Animation: the sliders on the front set the number of states and the frames between two states; the slider on the side scrubs from the current state to the next one, the buttons below it step between states. Click and drag a slider (the view stays still while you hold the button). Each frame is built in the frame like the design itself; frames you never drew copy the one before (free: an animation costs, per material, the most any frame uses). State 1 is the closed look, the last state the open look."
 }

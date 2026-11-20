@@ -34,6 +34,7 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
     static final BlockPos TRAPDOOR = new BlockPos(1, 100, 3);
     static final BlockPos BED = new BlockPos(3, 100, 3);
     static final BlockPos BENCH = new BlockPos(6, 100, 4);
+    static final BlockPos CRUSHER = new BlockPos(8, 100, 4);
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
@@ -63,6 +64,15 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             ctx.takeScreenshot("unfurl_5_bench_screen");
             ctx.setScreen(() -> null);
+
+            // Chysalis' Bitcrusher with a crushed door design
+            server.runCommand("tp @a 8.5 100.5 2.0 10 20");
+            ctx.waitTicks(80);
+            ctx.takeScreenshot("unfurl_6_crusher");
+            ctx.setScreen(() -> new dev.chysalis.client.CrusherScreen(CRUSHER));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("unfurl_7_crusher_screen");
+            ctx.setScreen(() -> null);
         }
     }
 
@@ -81,6 +91,10 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
                 SampleDesigns.bed());
         level.setBlock(BENCH, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
         if (level.getBlockEntity(BENCH) instanceof JoineryBenchBlockEntity be) be.setMode(PieceKind.DOOR);
+        Block crusher = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chysalis", "bitcrusher"));
+        level.setBlock(CRUSHER, crusher.defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockEntity(CRUSHER) instanceof net.minecraft.world.Container c) c.setItem(0, Pieces.stackOf(SampleDesigns.door()));
         // half-built door in the frame: lower cell chiseled (green), upper empty (white)
         Design d = SampleDesigns.door();
         for (BenchFrame.Cell c : BenchFrame.cells(BENCH, Direction.NORTH, PieceKind.DOOR)) {
