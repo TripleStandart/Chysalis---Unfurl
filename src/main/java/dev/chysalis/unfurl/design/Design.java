@@ -114,20 +114,37 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
         return out;
     }
 
-    /** Bits over all frames (animated designs hold a full set of bits per frame). */
-    public int bitCount() {
-        if (animation != null) {
-            int n = 0;
-            for (List<VoxelGrid<BlockState>> f : animation.frames()) for (VoxelGrid<BlockState> g : f) n += g.filledCount();
-            return n;
-        }
-        return stillBitCount();
+    /**
+     * What the piece is worth in bits, per material. An animation is one object in different poses, so it
+     * is worth, per material, the most bits any of its frames uses (copied or tweened frames cost nothing).
+     */
+    public Map<BlockState, Integer> value() {
+        return animation == null ? materialCounts() : maxCounts(animation.frames());
     }
 
-    private int stillBitCount() {
+    /** Total bits the piece is worth (sum of {@link #value()}). */
+    public int bitCount() {
         int n = 0;
-        for (VoxelGrid<BlockState> g : cells) n += g.filledCount();
+        for (int c : value().values()) n += c;
         return n;
+    }
+
+    /** Bits per material of one frame (all its cells). */
+    public static Map<BlockState, Integer> counts(List<VoxelGrid<BlockState>> frame) {
+        Map<BlockState, Integer> out = new java.util.LinkedHashMap<>();
+        for (VoxelGrid<BlockState> g : frame) {
+            if (g == null) continue;
+            int[] c = g.counts();
+            for (int m = 1; m < c.length; m++) if (c[m] > 0) out.merge(g.palette().get(m - 1), c[m], Integer::sum);
+        }
+        return out;
+    }
+
+    /** Per material, the most bits any of the frames uses. */
+    public static Map<BlockState, Integer> maxCounts(java.util.Collection<List<VoxelGrid<BlockState>>> frames) {
+        Map<BlockState, Integer> out = new java.util.LinkedHashMap<>();
+        for (List<VoxelGrid<BlockState>> f : frames) counts(f).forEach((m, n) -> out.merge(m, n, Math::max));
+        return out;
     }
 
     // ------------------------------------------------------------------------------------------------

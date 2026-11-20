@@ -41,9 +41,9 @@
   "item.unfurl.design.anim": "Animiert: %s Zustände, %s Bilder",
   "unfurl.bench.anim_status": "Animation: Zustand %1$s von %2$s, Schritt %3$s von %4$s zum nächsten Zustand",
   "unfurl.bench.anim_status_last": "Animation: Zustand %1$s von %2$s (offen)",
-  "unfurl.msg.frame_copy_cost": "Das neue Bild beginnt als Kopie von diesem: %s",
+  "unfurl.msg.frame_copy_cost": "Mehr Material kostet Bits: %s",
   "unfurl.msg.empty_state": "Zustand %s hat keine Bits",
   "unfurl.msg.empty_cell_first": "Im ersten Zustand ist nichts gebaut: %s",
   "unfurl.msg.crafted_anim": "%s hergestellt (%s Zustände, %s Bilder)",
-  "unfurl.bench.howto_anim": "Animation: Die Schieber vorne stellen die Zahl der Zustände und der Zwischenbilder ein; der Schieber an der Seite fährt vom aktuellen zum nächsten Zustand, die Knöpfe darunter springen zwischen Zuständen. Schieber anklicken und ziehen (die Ansicht bleibt stehen, solange die Taste gedrückt ist). Jedes Bild wird im Rahmen gebaut wie das Design selbst; nie gezeichnete Bilder kopieren das vorherige. Zustand 1 ist geschlossen, der letzte Zustand offen."
+  "unfurl.bench.howto_anim": "Animation: Die Schieber vorne stellen die Zahl der Zustände und der Zwischenbilder ein; der Schieber an der Seite fährt vom aktuellen zum nächsten Zustand, die Knöpfe darunter springen zwischen Zuständen. Schieber anklicken und ziehen (die Ansicht bleibt stehen, solange die Taste gedrückt ist). Jedes Bild wird im Rahmen gebaut wie das Design selbst; nie gezeichnete Bilder kopieren das vorherige (kostenlos: eine Animation kostet je Material das Maximum eines Bildes). Zustand 1 ist geschlossen, der letzte Zustand offen."
 }

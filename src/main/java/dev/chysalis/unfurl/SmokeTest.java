@@ -71,6 +71,53 @@ public final class SmokeTest {
         trapdoor(level, base.offset(4, 0, 0));
         bed(level, base.offset(8, 0, 0));
         bench(level, base.offset(0, 0, 6));
+        animationValue();
+        crusher(level, base.offset(0, 0, 12));
+    }
+
+    /** An animation is worth, per material, the most any frame uses (copies are free). */
+    private void animationValue() {
+        Design sample = SampleDesigns.door();
+        List<VoxelGrid<BlockState>> less = new ArrayList<>();
+        for (VoxelGrid<BlockState> g : sample.cells()) less.add(g.copy());
+        less.set(1, VoxelGrid.empty());
+        Design anim = new Design(sample.kind(), sample.cells(),
+                new Design.Animation(2, 1, List.of(sample.cells(), less, sample.cells())));
+        check(anim.value().equals(sample.materialCounts()), "animation: value = most of each material in any frame "
+                + anim.value() + " vs " + sample.materialCounts());
+        check(anim.bitCount() == sample.bitCount(), "animation: three frames cost the bits of one");
+    }
+
+    /** Chysalis' Bitcrusher takes design items through hoppers and turns them into their bits. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void crusher(ServerLevel level, BlockPos pos) {
+        Block crusher = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chysalis", "bitcrusher"));
+        if (crusher == null || crusher == net.minecraft.world.level.block.Blocks.AIR) {
+            check(false, "crusher: Chysalis has no bitcrusher (needs Chysalis >= 0.3.5)");
+            return;
+        }
+        level.setBlock(pos, crusher.defaultBlockState(), Block.UPDATE_ALL);
+        ItemStack design = Pieces.stackOf(SampleDesigns.door());
+        check(SampleDesigns.door().value().equals(ChysalisApi.bitsOf(design)),
+                "crusher: design item reports its bits " + ChysalisApi.bitsOf(design));
+        if (!(level.getBlockEntity(pos) instanceof net.minecraft.world.WorldlyContainer c)) {
+            check(false, "crusher: block entity is a container");
+            return;
+        }
+        check(c.canPlaceItemThroughFace(0, design, Direction.UP), "crusher: hopper may insert a design from above");
+        check(!c.canPlaceItemThroughFace(0, new ItemStack(net.minecraft.world.item.Items.STICK), Direction.UP),
+                "crusher: refuses things without bits");
+        c.setItem(0, design.copy());
+        BlockState st = level.getBlockState(pos);
+        net.minecraft.world.level.block.entity.BlockEntityTicker ticker =
+                st.getTicker(level, ((net.minecraft.world.level.block.entity.BlockEntity) c).getType());
+        check(ticker != null, "crusher: ticks");
+        if (ticker == null) return;
+        for (int i = 0; i < 200 && !c.getItem(0).isEmpty(); i++) {
+            ticker.tick(level, pos, level.getBlockState(pos), (net.minecraft.world.level.block.entity.BlockEntity) c);
+        }
+        check(c.getItem(0).isEmpty(), "crusher: crushed the design");
     }
 
     private static AABB bounds(VoxelShape s) {
