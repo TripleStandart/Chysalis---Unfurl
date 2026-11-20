@@ -41,7 +41,7 @@
   "item.unfurl.design.anim": "Animated: %s states, %s frames",
   "unfurl.bench.anim_status": "Animation: state %1$s of %2$s, step %3$s of %4$s towards the next state",
   "unfurl.bench.anim_status_last": "Animation: state %1$s of %2$s (the open look)",
-  "unfurl.msg.frame_copy_cost": "The new frame starts as a copy of this one: %s",
+  "unfurl.msg.frame_copy_cost": "Adding material costs bits: %s",
   "unfurl.msg.empty_state": "State %s has no bits",
   "unfurl.msg.empty_cell_first": "Nothing built in the first state: %s",
   "unfurl.msg.crafted_anim": "Crafted %s (%s states, %s frames)",

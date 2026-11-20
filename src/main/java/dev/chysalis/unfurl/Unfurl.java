@@ -30,6 +30,14 @@ public final class Unfurl implements ModInitializer {
         UnfurlTab.init();
         UnfurlNetworking.init();
         SmokeTest.register();
+        // the Bitcrusher turns design items back into the bits they are worth
+        for (var item : java.util.List.of(dev.chysalis.unfurl.registry.UnfurlItems.DOOR, dev.chysalis.unfurl.registry.UnfurlItems.TRAPDOOR,
+                dev.chysalis.unfurl.registry.UnfurlItems.BED)) {
+            dev.chysalis.api.ChysalisApi.registerBitSource(item, stack -> {
+                var d = stack.get(dev.chysalis.unfurl.registry.UnfurlComponents.DESIGN);
+                return d == null ? null : d.value();
+            });
+        }
         LOG.info("Unfurl loaded");
     }
 }

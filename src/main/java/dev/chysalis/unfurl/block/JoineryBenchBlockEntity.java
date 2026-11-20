@@ -82,6 +82,27 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         return !stored.isEmpty() || frame != 0;
     }
 
+    /** Bits the bench holds for its stored frames (see BenchOps.settle). */
+    private final java.util.Map<BlockState, Integer> pool = new java.util.LinkedHashMap<>();
+
+    private record PoolEntry(BlockState state, int count) {}
+
+    private static final com.mojang.serialization.Codec<java.util.List<PoolEntry>> POOL = com.mojang.serialization.codecs.RecordCodecBuilder
+            .<PoolEntry>create(i -> i.group(
+                    BlockState.CODEC.fieldOf("state").forGetter(PoolEntry::state),
+                    com.mojang.serialization.Codec.INT.fieldOf("count").forGetter(PoolEntry::count)
+            ).apply(i, PoolEntry::new)).listOf();
+
+    public java.util.Map<BlockState, Integer> pool() {
+        return java.util.Collections.unmodifiableMap(pool);
+    }
+
+    public void setPool(java.util.Map<BlockState, Integer> p) {
+        pool.clear();
+        p.forEach((m, n) -> { if (n > 0) pool.put(m, n); });
+        setChanged();
+    }
+
     public java.util.Map<Integer, java.util.List<dev.chysalis.voxel.VoxelGrid<BlockState>>> stored() {
         return stored;
     }
@@ -128,6 +149,9 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         output.putInt("anim_between", between);
         output.putInt("anim_frame", frame);
         if (!stored.isEmpty()) output.store("anim_frames", FRAMES, stored);
+        java.util.List<PoolEntry> pl = new java.util.ArrayList<>();
+        pool.forEach((m, n) -> pl.add(new PoolEntry(m, n)));
+        output.store("anim_pool", POOL, pl);
     }
 
     @Override
@@ -141,11 +165,20 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         frame = Math.max(0, Math.min(frameCount() - 1, input.getIntOr("anim_frame", 0)));
         stored.clear();
         input.read("anim_frames", FRAMES).ifPresent(stored::putAll);
+        pool.clear();
+        var pl = input.read("anim_pool", POOL);
+        if (pl.isPresent()) {
+            for (PoolEntry e : pl.get()) pool.merge(e.state(), e.count(), Integer::sum);
+        } else {
+            // saved by 0.4.0, which charged every stored frame in full: that is what the bench holds
+            for (var f : stored.values()) dev.chysalis.unfurl.design.Design.counts(f).forEach((m, n) -> pool.merge(m, n, Integer::sum));
+        }
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
+        tag.remove("anim_pool");
         tag.remove("anim_frames"); // clients only need the settings (knobs); frames stay on the server
         return tag;
     }

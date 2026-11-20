@@ -28,7 +28,7 @@ final class DesignItems {
             tooltip.accept(Component.translatable("item.unfurl.design.none").withStyle(ChatFormatting.RED));
             return;
         }
-        Map<BlockState, Integer> counts = d.materialCounts();
+        Map<BlockState, Integer> counts = d.value();
         tooltip.accept(Component.translatable("item.unfurl.design.bits", d.bitCount(), counts.size())
                 .withStyle(ChatFormatting.DARK_GRAY));
         if (d.animated()) {

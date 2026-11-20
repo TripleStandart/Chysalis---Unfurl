@@ -23,7 +23,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Server side of the Joinery Bench screen. */
 public final class BenchOps {
@@ -162,10 +164,59 @@ public final class BenchOps {
     }
 
     /**
+     * Bit accounting of an animation. It is one object in poses, worth per material the most any frame uses
+     * ({@link Design#maxCounts}). The frame in the world was paid with the normal Chysalis tools; the bench's
+     * pool holds the bits the stored frames need beyond it. After a change, the pool must be
+     * value(all frames) - bits(frame in the world now); the difference to what is held is charged or
+     * refunded. Returns false (nothing changed, player told) if the player can't pay.
+     *
+     * @param value   value of all frames after the change
+     * @param removed bits taken out of the world by the change (they go into the bench)
+     * @param shown   bits of the frame in the world after the change
+     */
+    static boolean settle(ServerPlayer player, JoineryBenchBlockEntity bench, Map<BlockState, Integer> value,
+                          Map<BlockState, Integer> removed, Map<BlockState, Integer> shown) {
+        Map<BlockState, Integer> held = new LinkedHashMap<>(bench.pool());
+        removed.forEach((m, n) -> held.merge(m, n, Integer::sum));
+        shown.forEach((m, n) -> held.merge(m, -n, Integer::sum));
+        Map<BlockState, Integer> need = new LinkedHashMap<>();
+        value.forEach((m, n) -> need.merge(m, n, Integer::sum));
+        shown.forEach((m, n) -> need.merge(m, -n, Integer::sum));
+        need.replaceAll((m, n) -> Math.max(0, n));
+        Map<BlockState, Integer> charge = new LinkedHashMap<>(), refund = new LinkedHashMap<>();
+        java.util.Set<BlockState> keys = new java.util.LinkedHashSet<>(need.keySet());
+        keys.addAll(held.keySet());
+        for (BlockState m : keys) {
+            int d = need.getOrDefault(m, 0) - held.getOrDefault(m, 0);
+            if (d > 0) charge.put(m, d);
+            else if (d < 0) refund.put(m, -d);
+        }
+        boolean pays = player != null && ChysalisApi.paysBits(player);
+        if (pays && !charge.isEmpty()) {
+            Component miss = ChysalisApi.missingBits(player, charge);
+            if (miss != null) {
+                actionBar(player, Component.translatable("unfurl.msg.frame_copy_cost", miss));
+                return false;
+            }
+            ChysalisApi.takeBits(player, charge);
+        }
+        if (pays && !refund.isEmpty()) ChysalisApi.giveBits(player, refund);
+        need.values().removeIf(n -> n <= 0);
+        bench.setPool(need);
+        return true;
+    }
+
+    /** All frames of the bench with the world frame (cells) in its place. */
+    static java.util.Collection<List<VoxelGrid<BlockState>>> allFrames(JoineryBenchBlockEntity bench, List<VoxelGrid<BlockState>> world) {
+        Map<Integer, List<VoxelGrid<BlockState>>> all = new java.util.TreeMap<>(bench.stored());
+        all.put(bench.frame(), world);
+        return all.values();
+    }
+
+    /**
      * Shows another frame in the build frame: what is built now is stored as the current frame, the target
-     * frame comes out of storage. A frame that was never drawn starts as a copy of the current one (in
-     * survival that copy costs its bits, since it becomes real blocks). Returns false (and tells the player)
-     * if it can't.
+     * frame comes out of storage. A frame that was never drawn starts as a copy of the current one (free:
+     * it adds no material to the animation). Returns false (and tells the player) if it can't.
      */
     public static boolean showFrame(ServerPlayer player, ServerLevel level, BlockPos benchPos, JoineryBenchBlockEntity bench, int target) {
         target = Math.max(0, Math.min(bench.frameCount() - 1, target));
@@ -176,23 +227,14 @@ public final class BenchOps {
             return false;
         }
         List<VoxelGrid<BlockState>> next = bench.stored().get(target);
-        java.util.Map<BlockState, Integer> cost = null;
-        if (next == null) {
-            next = copyOf(cur.cells());
-            if (ChysalisApi.paysBits(player)) {
-                cost = counts(cur.cells());
-                Component miss = ChysalisApi.missingBits(player, cost);
-                if (miss != null) {
-                    actionBar(player, Component.translatable("unfurl.msg.frame_copy_cost", miss));
-                    return false;
-                }
-            }
-        }
+        if (next == null) next = copyOf(cur.cells());
+        List<List<VoxelGrid<BlockState>>> frames = new ArrayList<>(allFrames(bench, cur.cells()));
+        frames.add(next);
+        if (!settle(player, bench, Design.maxCounts(frames), counts(cur.cells()), counts(next))) return false;
         for (BlockPos wp : cur.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         bench.stored().put(bench.frame(), cur.cells());
         bench.stored().remove(target);
         placeFrame(level, benchPos, bench.mode(), next);
-        if (cost != null) ChysalisApi.takeBits(player, cost);
         bench.setAnimation(bench.states(), bench.between(), target);
         status(player, bench);
         level.playSound(null, benchPos, net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.6f, 1.2f);
@@ -231,10 +273,10 @@ public final class BenchOps {
 
     /** The bench is broken: stored frames' bits go back to the player (what is built stays as blocks). */
     public static void refundStored(ServerPlayer player, JoineryBenchBlockEntity bench) {
-        java.util.Map<BlockState, Integer> refund = new java.util.LinkedHashMap<>();
-        for (List<VoxelGrid<BlockState>> f : bench.stored().values()) counts(f).forEach((m, n) -> refund.merge(m, n, Integer::sum));
+        Map<BlockState, Integer> refund = new LinkedHashMap<>(bench.pool());
         bench.stored().clear();
-        if (!refund.isEmpty() && ChysalisApi.paysBits(player)) ChysalisApi.giveBits(player, refund);
+        bench.setPool(Map.of());
+        if (!refund.isEmpty() && player != null && ChysalisApi.paysBits(player)) ChysalisApi.giveBits(player, refund);
     }
 
     /**
@@ -253,26 +295,30 @@ public final class BenchOps {
             cs = bench.frame() / (ob + 1);
             ck = 0;
         }
+        Raw cur = captureRaw(level, pos, bench.mode(), player);
+        if (cur.cells() == null) {
+            actionBar(player, cur.error());
+            return;
+        }
         java.util.Map<Integer, List<VoxelGrid<BlockState>>> moved = new java.util.TreeMap<>();
-        java.util.Map<BlockState, Integer> refund = new java.util.LinkedHashMap<>();
         for (var e : bench.stored().entrySet()) {
             int s = e.getKey() / (ob + 1), k = e.getKey() % (ob + 1);
             if (s < states && k <= between) moved.put(s * (between + 1) + k, e.getValue());
-            else counts(e.getValue()).forEach((m, n) -> refund.merge(m, n, Integer::sum));
         }
+        List<List<VoxelGrid<BlockState>>> frames = new ArrayList<>(moved.values());
+        frames.add(cur.cells());
+        Map<BlockState, Integer> w = counts(cur.cells());
+        // dropping frames never costs (the value can only fall), so this can't fail
+        settle(player, bench, Design.maxCounts(frames), w, w);
         bench.stored().clear();
         bench.stored().putAll(moved);
-        if (!refund.isEmpty() && ChysalisApi.paysBits(player)) ChysalisApi.giveBits(player, refund);
         bench.setAnimation(states, between, cs * (between + 1) + ck);
         status(player, bench);
     }
 
     /** Drops the animation (mode change): stored frames' bits back, frame 0 = what is built now. */
     static void resetAnimation(ServerPlayer player, ServerLevel level, BlockPos pos, JoineryBenchBlockEntity bench) {
-        java.util.Map<BlockState, Integer> refund = new java.util.LinkedHashMap<>();
-        for (List<VoxelGrid<BlockState>> f : bench.stored().values()) counts(f).forEach((m, n) -> refund.merge(m, n, Integer::sum));
-        bench.stored().clear();
-        if (!refund.isEmpty() && player != null && ChysalisApi.paysBits(player)) ChysalisApi.giveBits(player, refund);
+        refundStored(player, bench);
         bench.setAnimation(bench.states(), bench.between(), 0);
     }
 
@@ -322,6 +368,9 @@ public final class BenchOps {
         }
         Design design = new Design(bench.mode(), frames.get(0),
                 new Design.Animation(bench.states(), bench.between(), frames));
+        // the design takes the world frame and the pool; settle so it holds exactly its value
+        if (!settle(player, bench, design.value(), Map.of(), counts(cur.cells()))) return;
+        bench.setPool(Map.of());
         for (BlockPos wp : cur.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         bench.stored().clear();
         bench.setAnimation(bench.states(), bench.between(), 0);

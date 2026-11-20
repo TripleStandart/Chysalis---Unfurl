@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * states it actually visits). Shape and render queries can come from other threads, hence the
  * concurrent map and the immutable design.
  */
-public class PieceBlockEntity extends BlockEntity {
+public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.BitHolder {
     private static final String KEY = "unfurl_design";
 
     /** Oriented voxels of this part for one block state, and their exact shape. */
@@ -150,6 +150,14 @@ public class PieceBlockEntity extends BlockEntity {
     public Object getRenderData() { // also lets neighbouring chiseled blocks cull against this part
         Baked b = baked(getBlockState());
         return b == null ? null : b.grid();
+    }
+
+    /** Chysalis: the bits of this part as it is now (Propagate, Jade-style lookups). */
+    @Override
+    public java.util.Map<BlockState, Integer> chysalisBits() {
+        Baked b = baked(getBlockState());
+        return b == null || b.grid() == null ? java.util.Map.of()
+                : dev.chysalis.unfurl.design.Design.counts(java.util.List.of(b.grid()));
     }
 
     @Override

@@ -41,7 +41,7 @@
   "item.unfurl.design.anim": "Animiert: %s Zustände, %s Bilder",
   "unfurl.bench.anim_status": "Animation: Zustand %1$s von %2$s, Schritt %3$s von %4$s zum nächsten Zustand",
   "unfurl.bench.anim_status_last": "Animation: Zustand %1$s von %2$s (offen)",
-  "unfurl.msg.frame_copy_cost": "Das neue Bild beginnt als Kopie von diesem: %s",
+  "unfurl.msg.frame_copy_cost": "Mehr Material kostet Bits: %s",
   "unfurl.msg.empty_state": "Zustand %s hat keine Bits",
   "unfurl.msg.empty_cell_first": "Im ersten Zustand ist nichts gebaut: %s",
   "unfurl.msg.crafted_anim": "%s hergestellt (%s Zustände, %s Bilder)",
