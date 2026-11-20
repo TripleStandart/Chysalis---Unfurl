@@ -11,10 +11,10 @@ import net.minecraft.world.phys.Vec3;
  * The physical controls on the Joinery Bench, in model space (the model as drawn for facing = north; the
  * blockstate turns it). Front (north) face: mode lever, "states" slider, "frames between" slider. Side
  * (west face as modelled, on the right of someone facing the front): the frame scrubber and the previous / next state
- * buttons. One class for hit tests (server and client) and knob positions (renderer).
+ * buttons, and the tween button between them. One class for hit tests (server and client) and knob positions (renderer).
  */
 public final class BenchControls {
-    public enum Control { LEVER, STATES, BETWEEN, SCRUB, PREV, NEXT }
+    public enum Control { LEVER, STATES, BETWEEN, SCRUB, PREV, NEXT, TWEEN }
 
     /** A control's area on a model face, in model pixels: u along the face, v up. */
     record Area(Control c, Direction face, double u0, double u1, double v0, double v1) {
@@ -34,6 +34,7 @@ public final class BenchControls {
             new Area(Control.SCRUB, Direction.WEST, SCRUB_Z0 - 1, SCRUB_Z1 + 1, SCRUB_Y - 1.5, SCRUB_Y + 1.5),
             new Area(Control.PREV, Direction.WEST, 1.5, 5.5, 2.5, 6.5),
             new Area(Control.NEXT, Direction.WEST, 10.5, 14.5, 2.5, 6.5),
+            new Area(Control.TWEEN, Direction.WEST, 6, 10, 2.5, 6.5),
     };
 
     private BenchControls() {}

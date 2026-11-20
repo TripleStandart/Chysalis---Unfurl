@@ -49,6 +49,7 @@ public final class BenchOps {
             case BenchPayload.SCRUB -> scrub(player, level, p.pos(), bench, p.arg());
             case BenchPayload.PREV -> prev(player, level, p.pos(), bench);
             case BenchPayload.NEXT -> next(player, level, p.pos(), bench);
+            case BenchPayload.TWEEN -> tween(player, level, p.pos(), bench);
             case BenchPayload.TOGGLE_FRAME -> bench.setShowFrame(!bench.showFrame());
             case BenchPayload.CRAFT -> craft(player, level, p.pos(), bench);
             default -> {}
@@ -269,6 +270,52 @@ public final class BenchOps {
             return;
         }
         showFrame(player, level, pos, bench, s * (bench.between() + 1));
+    }
+
+    /**
+     * Tweening: fills every in-between frame from the states around it ({@link dev.chysalis.unfurl.design.Tween}).
+     * States are kept; in-between frames are replaced (also hand-drawn ones). If an in-between frame is on
+     * show, its state is shown first. Settles the bits like any other change.
+     */
+    public static void tween(ServerPlayer player, ServerLevel level, BlockPos pos, JoineryBenchBlockEntity bench) {
+        int b = bench.between();
+        if (b == 0) {
+            actionBar(player, Component.translatable("unfurl.msg.tween_none"));
+            return;
+        }
+        int s = bench.currentState();
+        if (bench.frame() != s * (b + 1) && !showFrame(player, level, pos, bench, s * (b + 1))) return;
+        Raw cur = captureRaw(level, pos, bench.mode(), player);
+        if (cur.cells() == null) {
+            actionBar(player, cur.error());
+            return;
+        }
+        List<List<VoxelGrid<BlockState>>> keys = new ArrayList<>();
+        List<VoxelGrid<BlockState>> last = null;
+        Map<Integer, List<VoxelGrid<BlockState>>> made = new java.util.TreeMap<>();
+        for (int st = 0; st < bench.states(); st++) {
+            int f = st * (b + 1);
+            List<VoxelGrid<BlockState>> fr = f == bench.frame() ? cur.cells() : bench.stored().get(f);
+            if (fr == null) {
+                fr = copyOf(last != null ? last : cur.cells());
+                made.put(f, fr); // a state never drawn: keep the copy it was tweened from
+            }
+            keys.add(fr);
+            last = fr;
+        }
+        for (int st = 0; st + 1 < bench.states(); st++) {
+            var mid = dev.chysalis.unfurl.design.Tweening.between(bench.mode(), keys.get(st), keys.get(st + 1), b);
+            for (int k = 0; k < mid.size(); k++) made.put(st * (b + 1) + 1 + k, mid.get(k));
+        }
+        Map<Integer, List<VoxelGrid<BlockState>>> all = new java.util.TreeMap<>(bench.stored());
+        all.putAll(made);
+        all.put(bench.frame(), cur.cells());
+        Map<BlockState, Integer> w = counts(cur.cells());
+        if (!settle(player, bench, Design.maxCounts(all.values()), w, w)) return;
+        bench.stored().putAll(made);
+        bench.setChanged();
+        actionBar(player, Component.translatable("unfurl.msg.tweened", (bench.states() - 1) * b));
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8f, 1.2f);
     }
 
     /** The bench is broken: stored frames' bits go back to the player (what is built stays as blocks). */

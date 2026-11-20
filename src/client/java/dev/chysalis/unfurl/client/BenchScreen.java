@@ -40,6 +40,10 @@ public class BenchScreen extends Screen {
         return level != null && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be ? be : null;
     }
 
+    /** Kind buttons: four per row; the content moves down by the extra rows. */
+    private static final int KIND_COLS = 4;
+    private static final int KIND_EXTRA = ((PieceKind.values().length + KIND_COLS - 1) / KIND_COLS - 1) * 22;
+
     @Override
     protected void init() {
         JoineryBenchBlockEntity be = bench();
@@ -49,15 +53,15 @@ public class BenchScreen extends Screen {
         }
         shownMode = be.mode();
         shownFrame = be.showFrame();
-        H = Math.min(height - 8, contentHeight(be.mode()) + 82);
+        H = Math.min(height - 8, contentHeight(be.mode()) + 82 + KIND_EXTRA);
         left = (width - W) / 2;
         top = Math.max(4, (height - H) / 2);
-        int bw = (W - 16 - 8) / 3;
+        int bw = (W - 16 - 4 * (KIND_COLS - 1)) / KIND_COLS;
         PieceKind[] kinds = PieceKind.values();
         for (int n = 0; n < kinds.length; n++) {
             PieceKind k = kinds[n];
             Button b = Button.builder(Component.translatable("unfurl.kind." + k.id()), x -> send(BenchPayload.MODE, k.ordinal()))
-                    .bounds(left + 8 + n * (bw + 4), top + 22, bw, 20).build();
+                    .bounds(left + 8 + (n % KIND_COLS) * (bw + 4), top + 22 + (n / KIND_COLS) * 22, bw, 20).build();
             b.active = k != shownMode;
             addRenderableWidget(b);
         }
@@ -96,7 +100,7 @@ public class BenchScreen extends Screen {
         UiDraw.text(g, font, getTitle().getString(), left + 8, top + 8, 0xFFFFC830);
 
         PieceKind kind = be.mode();
-        int y = top + 48;
+        int y = top + 48 + KIND_EXTRA;
         for (String line : UiDraw.wrap(font, frameSize(kind), W - 16)) {
             UiDraw.text(g, font, line, left + 8, y, 0xFFDDDDDD);
             y += 10;

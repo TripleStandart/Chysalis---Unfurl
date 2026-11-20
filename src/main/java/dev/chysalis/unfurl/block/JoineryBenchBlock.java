@@ -83,6 +83,15 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
             case LEVER -> {
                 return flip(state, level, pos, player);
             }
+            case TWEEN -> {
+                if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
+                        && sp.mayBuild() && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {
+                    dev.chysalis.unfurl.net.BenchOps.tween(sp, (net.minecraft.server.level.ServerLevel) level, pos, be);
+                }
+                level.playSound(player, pos, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.3f, 1.6f);
+                return InteractionResult.SUCCESS;
+            }
             case PREV, NEXT -> {
                 if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
                         && sp.mayBuild() && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {

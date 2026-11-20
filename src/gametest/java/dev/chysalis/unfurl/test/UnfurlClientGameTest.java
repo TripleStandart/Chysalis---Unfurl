@@ -73,6 +73,12 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             ctx.takeScreenshot("unfurl_7_crusher_screen");
             ctx.setScreen(() -> null);
+
+            // the small pieces: gate (closed and open), buttons, levers, plate, ladder against a wall
+            server.runOnServer(s -> smallPieces(s.overworld()));
+            server.runCommand("tp @a -3.5 101 -1.5 0 25");
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("unfurl_8_small_pieces");
         }
     }
 
@@ -101,6 +107,32 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             if (c.j() != 0) continue;
             VoxelGrid<BlockState> g = d.cells().get(c.index());
             ChysalisApi.writeBits(level, c.pos(), VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.NORTH)));
+        }
+    }
+
+    static void smallPieces(ServerLevel level) {
+        BlockState wall = net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState();
+        for (int x = -8; x <= -1; x++) for (int y = 100; y <= 101; y++) level.setBlock(new BlockPos(x, y, 4), wall, Block.UPDATE_ALL);
+        place(level, UnfurlBlocks.FENCE_GATE, new BlockPos(-8, 100, 2), UnfurlBlocks.FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, Direction.NORTH), SampleDesigns.fenceGate());
+        place(level, UnfurlBlocks.FENCE_GATE, new BlockPos(-7, 100, 2), UnfurlBlocks.FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, Direction.NORTH)
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true), SampleDesigns.fenceGate());
+        place(level, UnfurlBlocks.BUTTON, new BlockPos(-6, 101, 3), UnfurlBlocks.BUTTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.ButtonBlock.FACING, Direction.NORTH), SampleDesigns.button());
+        place(level, UnfurlBlocks.BUTTON, new BlockPos(-6, 100, 2), UnfurlBlocks.BUTTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.ButtonBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR)
+                .setValue(net.minecraft.world.level.block.ButtonBlock.FACING, Direction.SOUTH), SampleDesigns.button());
+        place(level, UnfurlBlocks.LEVER, new BlockPos(-5, 101, 3), UnfurlBlocks.LEVER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeverBlock.FACING, Direction.NORTH), SampleDesigns.lever());
+        place(level, UnfurlBlocks.LEVER, new BlockPos(-4, 101, 3), UnfurlBlocks.LEVER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeverBlock.FACING, Direction.NORTH)
+                .setValue(net.minecraft.world.level.block.LeverBlock.POWERED, true), SampleDesigns.lever());
+        place(level, UnfurlBlocks.PRESSURE_PLATE, new BlockPos(-3, 100, 2), UnfurlBlocks.PRESSURE_PLATE.defaultBlockState(),
+                SampleDesigns.pressurePlate());
+        for (int y = 100; y <= 101; y++) {
+            place(level, UnfurlBlocks.LADDER, new BlockPos(-2, y, 3), UnfurlBlocks.LADDER.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.NORTH), SampleDesigns.ladder());
         }
     }
 

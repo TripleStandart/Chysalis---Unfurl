@@ -72,7 +72,82 @@ public final class SmokeTest {
         bed(level, base.offset(8, 0, 0));
         bench(level, base.offset(0, 0, 6));
         animationValue();
+        smallPieces(level, base.offset(0, 0, 18));
+        tweening();
         crusher(level, base.offset(0, 0, 12));
+    }
+
+    private void placePiece(ServerLevel level, BlockPos pos, BlockState st, Design d) {
+        level.setBlock(pos, st, Block.UPDATE_ALL);
+        st.getBlock().setPlacedBy(level, pos, st, null, Pieces.stackOf(d));
+    }
+
+    /** Fence gate, button, lever, pressure plate, ladder: placed with a design, second look differs. */
+    private void smallPieces(ServerLevel level, BlockPos base) {
+        BlockState stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x < 12; x++) level.setBlock(base.offset(x, -1, 0), stone, Block.UPDATE_ALL);
+        // gate
+        BlockPos g = base;
+        BlockState gate = UnfurlBlocks.FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, Direction.NORTH);
+        placePiece(level, g, gate, SampleDesigns.fenceGate());
+        check(level.getBlockEntity(g) instanceof PieceBlockEntity be && be.design() != null, "gate: has design");
+        AABB gc = bounds(level.getBlockState(g).getCollisionShape(level, g));
+        level.setBlock(g, level.getBlockState(g).setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, true), Block.UPDATE_ALL);
+        AABB go = bounds(level.getBlockState(g).getCollisionShape(level, g));
+        check(gc.maxX - gc.minX > 0.9 && go.maxX - go.minX > 0.9 && !gc.equals(go), "gate: opening moves the leaves " + gc + " -> " + go);
+        // button on the floor
+        BlockPos b = base.offset(2, 0, 0);
+        BlockState button = UnfurlBlocks.BUTTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.ButtonBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR)
+                .setValue(net.minecraft.world.level.block.ButtonBlock.FACING, Direction.NORTH);
+        placePiece(level, b, button, SampleDesigns.button());
+        AABB bo = bounds(level.getBlockState(b).getShape(level, b));
+        check(bo.maxY < 0.35 && bo.maxX - bo.minX < 0.6, "button: lies on the floor " + bo);
+        check(level.getBlockState(b).getCollisionShape(level, b).isEmpty(), "button: no collision");
+        level.setBlock(b, level.getBlockState(b).setValue(net.minecraft.world.level.block.ButtonBlock.POWERED, true), Block.UPDATE_ALL);
+        AABB bp = bounds(level.getBlockState(b).getShape(level, b));
+        check(bp.maxY < bo.maxY, "button: pressed sinks " + bo + " -> " + bp);
+        // lever on a wall (stone to the north, lever facing south)
+        BlockPos l = base.offset(4, 0, 0);
+        level.setBlock(l.north(), stone, Block.UPDATE_ALL);
+        BlockState lever = UnfurlBlocks.LEVER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(net.minecraft.world.level.block.LeverBlock.FACING, Direction.SOUTH);
+        placePiece(level, l, lever, SampleDesigns.lever());
+        AABB lo = bounds(level.getBlockState(l).getShape(level, l));
+        check(lo.minZ < 0.05 && lo.maxZ < 0.9, "lever: against the north wall " + lo);
+        level.setBlock(l, level.getBlockState(l).setValue(net.minecraft.world.level.block.LeverBlock.POWERED, true), Block.UPDATE_ALL);
+        AABB lp = bounds(level.getBlockState(l).getShape(level, l));
+        check(!lo.equals(lp), "lever: pulled looks different " + lo + " -> " + lp);
+        // plate
+        BlockPos pl = base.offset(6, 0, 0);
+        placePiece(level, pl, UnfurlBlocks.PRESSURE_PLATE.defaultBlockState(), SampleDesigns.pressurePlate());
+        AABB po = bounds(level.getBlockState(pl).getShape(level, pl));
+        check(po.maxY <= 0.07 && po.maxX - po.minX > 0.8, "plate: thin on the floor " + po);
+        // ladder against a wall to the north
+        BlockPos la = base.offset(8, 0, 0);
+        level.setBlock(la.north(), stone, Block.UPDATE_ALL);
+        placePiece(level, la, UnfurlBlocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.SOUTH),
+                SampleDesigns.ladder());
+        AABB lc = bounds(level.getBlockState(la).getCollisionShape(level, la));
+        check(lc.minZ < 0.05 && lc.maxZ < 0.25 && lc.maxY > 0.9, "ladder: rails against the north wall " + lc);
+        check(level.getBlockState(la).is(net.minecraft.tags.BlockTags.CLIMBABLE), "ladder: climbable");
+    }
+
+    /** Tweening a door from closed-panel to a panel turned to the side keeps its bits roughly. */
+    private void tweening() {
+        Design d = SampleDesigns.door();
+        List<VoxelGrid<BlockState>> open = new ArrayList<>();
+        for (VoxelGrid<BlockState> c : d.cells()) {
+            open.add(VoxelGrid.of(c.palette(), Orient.doorOpen(c.raw(), false, Orient.extent(c.raw(), dev.chysalis.voxel.Voxels.AXIS_Z)[0])));
+        }
+        var mid = dev.chysalis.unfurl.design.Tweening.between(PieceKind.DOOR, d.cells(), open, 3);
+        check(mid.size() == 3, "tween: three in-between frames");
+        int total = d.bitCount();
+        for (int i = 0; i < mid.size(); i++) {
+            int n = Design.counts(mid.get(i)).values().stream().mapToInt(Integer::intValue).sum();
+            check(n > total * 0.6 && n < total * 1.5, "tween: frame " + (i + 1) + " keeps about the bits (" + n + " of " + total + ")");
+        }
     }
 
     /** An animation is worth, per material, the most any frame uses (copies are free). */

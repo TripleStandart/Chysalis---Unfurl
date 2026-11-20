@@ -44,6 +44,16 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
     }
 
     @Override
+    public VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+        return frameOf(design, state, frame);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.state.properties.BooleanProperty activeProperty() {
+        return OPEN;
+    }
+
+    @Override
     public PieceKind kind() {
         return PieceKind.DOOR;
     }
@@ -55,7 +65,7 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
 
     @Override
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
-        if (design.animated()) return frameGrid(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
+        if (design.animated()) return frameOf(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
         VoxelGrid<BlockState> c = design.cell(0, state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
         boolean right = state.getValue(HINGE) == DoorHingeSide.RIGHT;
         byte[] d = canonical(design, c);
@@ -105,7 +115,7 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
      * One drawn frame of an animated design for this part, in world orientation: no swing maths, the frame
      * is shown as drawn (handle convention and hinge mirror as for still designs).
      */
-    public static VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+    public static VoxelGrid<BlockState> frameOf(Design design, BlockState state, int frame) {
         int j = state.getValue(HALF) == DoubleBlockHalf.UPPER ? 1 : 0;
         VoxelGrid<BlockState> c = design.cell(frame, 0, j, 0);
         boolean handleLeft = Orient.handleOnLeft(cellsOf(design));

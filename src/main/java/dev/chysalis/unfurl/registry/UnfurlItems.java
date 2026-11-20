@@ -20,6 +20,16 @@ public final class UnfurlItems {
             p -> new DesignBlockItem(UnfurlBlocks.TRAPDOOR, p), new Item.Properties().stacksTo(16).useBlockDescriptionPrefix());
     public static final DesignBlockItem BED = register("chiseled_bed",
             p -> new DesignBlockItem(UnfurlBlocks.BED, p), new Item.Properties().stacksTo(1).useBlockDescriptionPrefix());
+    public static final DesignBlockItem FENCE_GATE = register("chiseled_fence_gate",
+            p -> new DesignBlockItem(UnfurlBlocks.FENCE_GATE, p), new Item.Properties().stacksTo(16).useBlockDescriptionPrefix());
+    public static final DesignBlockItem BUTTON = register("chiseled_button",
+            p -> new DesignBlockItem(UnfurlBlocks.BUTTON, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
+    public static final DesignBlockItem LEVER = register("chiseled_lever",
+            p -> new DesignBlockItem(UnfurlBlocks.LEVER, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
+    public static final DesignBlockItem PRESSURE_PLATE = register("chiseled_pressure_plate",
+            p -> new DesignBlockItem(UnfurlBlocks.PRESSURE_PLATE, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
+    public static final DesignBlockItem LADDER = register("chiseled_ladder",
+            p -> new DesignBlockItem(UnfurlBlocks.LADDER, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
     public static final BlockItem BENCH = register("joinery_bench",
             p -> new BlockItem(UnfurlBlocks.BENCH, p), new Item.Properties().useBlockDescriptionPrefix());
 
@@ -30,6 +40,11 @@ public final class UnfurlItems {
             case DOOR -> DOOR;
             case TRAPDOOR -> TRAPDOOR;
             case BED -> BED;
+            case FENCE_GATE -> FENCE_GATE;
+            case BUTTON -> BUTTON;
+            case LEVER -> LEVER;
+            case PRESSURE_PLATE -> PRESSURE_PLATE;
+            case LADDER -> LADDER;
         };
     }
 
