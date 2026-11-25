@@ -74,6 +74,8 @@ public final class SmokeTest {
         animationValue();
         smallPieces(level, base.offset(0, 0, 18));
         tweening();
+        rain();
+        wrenchMove(level, base.offset(0, 0, 24));
         crusher(level, base.offset(0, 0, 12));
     }
 
@@ -148,6 +150,34 @@ public final class SmokeTest {
             int n = Design.counts(mid.get(i)).values().stream().mapToInt(Integer::intValue).sum();
             check(n > total * 0.6 && n < total * 1.5, "tween: frame " + (i + 1) + " keeps about the bits (" + n + " of " + total + ")");
         }
+    }
+
+    /** Rain stops at chiseled blocks and at doors / trapdoors, not at buttons. */
+    private void rain() {
+        var pred = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING.isOpaque();
+        Block chiseled = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("chysalis", "chiseled"));
+        check(pred.test(chiseled.defaultBlockState()), "rain: stops at chiseled blocks (Chysalis >= 0.3.7)");
+        check(pred.test(UnfurlBlocks.DOOR.defaultBlockState()), "rain: stops at chiseled doors");
+        check(pred.test(UnfurlBlocks.TRAPDOOR.defaultBlockState()), "rain: stops at chiseled trapdoors");
+        check(!pred.test(UnfurlBlocks.BUTTON.defaultBlockState()), "rain: passes buttons");
+    }
+
+    /** Chysalis wrench on a box: bits slide from one block into the next (test uses an internal class). */
+    private void wrenchMove(ServerLevel level, BlockPos a) {
+        BlockPos b = a.east();
+        level.setBlock(b, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        VoxelGrid<BlockState> half = VoxelGrid.empty();
+        int stone = half.materialIndex(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        for (int i = 0; i < dev.chysalis.voxel.Voxels.SIZE; i++) if (dev.chysalis.voxel.Voxels.x(i) < 8) half.set(i, stone);
+        ChysalisApi.writeBits(level, a, half);
+        var player = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        boolean ok = dev.chysalis.logic.RegionOps.move(player, level, a, b, 12, 0, 0);
+        int na = ChysalisApi.bitCounts(level, a).values().stream().mapToInt(Integer::intValue).sum();
+        int nb = ChysalisApi.bitCounts(level, b).values().stream().mapToInt(Integer::intValue).sum();
+        check(ok && na == 1024 && nb == 1024, "wrench: box move carries bits into the next block (" + na + " + " + nb + ")");
+        boolean refused = !dev.chysalis.logic.RegionOps.move(player, level, a, b, 8, 0, 0);
+        check(refused, "wrench: a move that would push bits out of the box is refused");
     }
 
     /** An animation is worth, per material, the most any frame uses (copies are free). */
