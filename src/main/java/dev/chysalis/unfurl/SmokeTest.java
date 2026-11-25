@@ -157,7 +157,7 @@ public final class SmokeTest {
         var pred = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING.isOpaque();
         Block chiseled = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("chysalis", "chiseled"));
-        check(pred.test(chiseled.defaultBlockState()), "rain: stops at chiseled blocks (Chysalis >= 0.3.7)");
+        check(pred.test(chiseled.defaultBlockState()), "rain: stops at chiseled blocks (Chysalis >= 0.3.8)");
         check(pred.test(UnfurlBlocks.DOOR.defaultBlockState()), "rain: stops at chiseled doors");
         check(pred.test(UnfurlBlocks.TRAPDOOR.defaultBlockState()), "rain: stops at chiseled trapdoors");
         check(!pred.test(UnfurlBlocks.BUTTON.defaultBlockState()), "rain: passes buttons");
@@ -176,7 +176,7 @@ public final class SmokeTest {
         int na = ChysalisApi.bitCounts(level, a).values().stream().mapToInt(Integer::intValue).sum();
         int nb = ChysalisApi.bitCounts(level, b).values().stream().mapToInt(Integer::intValue).sum();
         check(ok && na == 1024 && nb == 1024, "wrench: box move carries bits into the next block (" + na + " + " + nb + ")");
-        boolean refused = !dev.chysalis.logic.RegionOps.move(player, level, a, b, 8, 0, 0);
+        boolean refused = !dev.chysalis.logic.RegionOps.move(player, level, a, b, 16, 0, 0);
         check(refused, "wrench: a move that would push bits out of the box is refused");
     }
 
