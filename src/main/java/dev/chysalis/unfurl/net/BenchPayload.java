@@ -11,6 +11,8 @@ public record BenchPayload(BlockPos pos, int op, int arg) implements CustomPacke
     public static final int MODE = 1, TOGGLE_FRAME = 2, CRAFT = 3;
     /** Animation controls: states / frames-between slider values, scrub position, previous / next state. */
     public static final int SET_STATES = 4, SET_BETWEEN = 5, SCRUB = 6, PREV = 7, NEXT = 8;
+    /** Fill the in-between frames from the states (tweening). */
+    public static final int TWEEN = 9;
 
     public static final Type<BenchPayload> TYPE = new Type<>(Unfurl.id("bench"));
 

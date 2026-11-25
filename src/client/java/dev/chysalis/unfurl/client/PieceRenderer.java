@@ -129,7 +129,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                     k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos()));
             return;
         }
-        if (animating) {
+        if (animating && (st.getBlock() instanceof ChiseledDoorBlock || st.getBlock() instanceof ChiseledTrapdoorBlock)) {
             BlockState closedState = withOpen(st, false);
             Swing swing = swing(d, closedState);
             ChysalisRender.Mesh m = c.closedLocal.computeIfAbsent(closedState,
@@ -179,15 +179,13 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     /** 0 closed, 1 open, -1 for pieces without an open state (beds). */
     static float openOf(BlockState st) {
-        if (st.getBlock() instanceof DoorBlock) return st.getValue(DoorBlock.OPEN) ? 1 : 0;
-        if (st.getBlock() instanceof TrapDoorBlock) return st.getValue(TrapDoorBlock.OPEN) ? 1 : 0;
-        return -1;
+        var p = st.getBlock() instanceof PieceBlock pb ? pb.activeProperty() : null;
+        return p == null ? -1 : st.getValue(p) ? 1 : 0;
     }
 
     static BlockState withOpen(BlockState st, boolean open) {
-        if (st.getBlock() instanceof DoorBlock) return st.setValue(DoorBlock.OPEN, open);
-        if (st.getBlock() instanceof TrapDoorBlock) return st.setValue(TrapDoorBlock.OPEN, open);
-        return st;
+        var p = st.getBlock() instanceof PieceBlock pb ? pb.activeProperty() : null;
+        return p == null ? st : st.setValue(p, open);
     }
 
     static boolean sameExceptOpen(BlockState a, BlockState b) {
@@ -203,8 +201,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     /** Frame f of an animated design for a placed piece (world orientation). */
     static VoxelGrid<BlockState> frameGrid(Design d, BlockState closed, int f) {
-        if (closed.getBlock() instanceof ChiseledDoorBlock) return ChiseledDoorBlock.frameGrid(d, closed, f);
-        return ChiseledTrapdoorBlock.frameGrid(d, closed, f);
+        return ((PieceBlock) closed.getBlock()).frameGrid(d, closed, f);
     }
 
     /** The closed cell in local space (before the facing turn). */

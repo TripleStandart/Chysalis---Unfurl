@@ -40,6 +40,16 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
     }
 
     @Override
+    public VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+        return frameOf(design, state, frame);
+    }
+
+    @Override
+    public net.minecraft.world.level.block.state.properties.BooleanProperty activeProperty() {
+        return OPEN;
+    }
+
+    @Override
     public PieceKind kind() {
         return PieceKind.TRAPDOOR;
     }
@@ -51,7 +61,7 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
 
     @Override
     public VoxelGrid<BlockState> worldGrid(Design design, BlockState state) {
-        if (design.animated()) return frameGrid(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
+        if (design.animated()) return frameOf(design, state, state.getValue(OPEN) ? design.openFrame() : 0);
         VoxelGrid<BlockState> c = design.cell(0, 0, 0);
         boolean top = state.getValue(HALF) == Half.TOP;
         byte[] v = state.getValue(OPEN) ? Orient.trapdoorOpen(c.raw(), top, topY(c))
@@ -61,7 +71,7 @@ public class ChiseledTrapdoorBlock extends TrapDoorBlock implements EntityBlock,
     }
 
     /** One drawn frame of an animated design, in world orientation (upper half: turned over sideways). */
-    public static VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+    public static VoxelGrid<BlockState> frameOf(Design design, BlockState state, int frame) {
         VoxelGrid<BlockState> c = design.cell(frame, 0, 0, 0);
         byte[] v = Orient.trapdoorClosed(c.raw(), state.getValue(HALF) == Half.TOP);
         return Pieces.withVoxels(c, Orient.toWorld(v, front(state)));

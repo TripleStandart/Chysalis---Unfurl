@@ -14,7 +14,55 @@ public final class SampleDesigns {
     private SampleDesigns() {}
 
     public static List<Design> all() {
-        return List.of(door(), trapdoor(), bed());
+        return List.of(door(), trapdoor(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
+    }
+
+    /** Spruce posts, two oak rails and a middle stile (standing, facing the builder). */
+    public static Design fenceGate() {
+        BlockState spruce = Blocks.SPRUCE_PLANKS.defaultBlockState(), oak = Blocks.OAK_PLANKS.defaultBlockState();
+        VoxelGrid<BlockState> g = VoxelGrid.empty();
+        fill(g, spruce, 0, 0, 6, 2, 16, 10);
+        fill(g, spruce, 14, 0, 6, 16, 16, 10);
+        fill(g, oak, 2, 5, 7, 14, 8, 9);
+        fill(g, oak, 2, 11, 7, 14, 14, 9);
+        fill(g, oak, 7, 5, 7, 9, 14, 9);
+        return new Design(PieceKind.FENCE_GATE, List.of(g));
+    }
+
+    /** A small birch block against the wall (far side). */
+    public static Design button() {
+        VoxelGrid<BlockState> g = VoxelGrid.empty();
+        fill(g, Blocks.BIRCH_PLANKS.defaultBlockState(), 5, 6, 0, 11, 10, 2);
+        fill(g, Blocks.DARK_OAK_PLANKS.defaultBlockState(), 6, 7, 2, 10, 9, 3);
+        return new Design(PieceKind.BUTTON, List.of(g));
+    }
+
+    /** Cobblestone base on the wall, an oak handle slanting up with a red knob (off position). */
+    public static Design lever() {
+        VoxelGrid<BlockState> g = VoxelGrid.empty();
+        fill(g, Blocks.COBBLESTONE.defaultBlockState(), 5, 3, 0, 11, 13, 2);
+        BlockState oak = Blocks.OAK_PLANKS.defaultBlockState();
+        for (int i = 0; i < 7; i++) fill(g, oak, 7, 8 + i * 5 / 7, 2 + i, 9, 10 + i * 5 / 7, 3 + i);
+        fill(g, Blocks.WOOL.pick(net.minecraft.world.item.DyeColor.RED).defaultBlockState(), 6, 12, 9, 10, 15, 12);
+        return new Design(PieceKind.LEVER, List.of(g));
+    }
+
+    /** A thin oak plate with a spruce rim. */
+    public static Design pressurePlate() {
+        VoxelGrid<BlockState> g = VoxelGrid.empty();
+        fill(g, Blocks.SPRUCE_PLANKS.defaultBlockState(), 1, 0, 1, 15, 1, 15);
+        fill(g, Blocks.OAK_PLANKS.defaultBlockState(), 2, 0, 2, 14, 1, 14);
+        return new Design(PieceKind.PRESSURE_PLATE, List.of(g));
+    }
+
+    /** Two spruce rails with four oak rungs, against the wall (far side). */
+    public static Design ladder() {
+        BlockState spruce = Blocks.SPRUCE_PLANKS.defaultBlockState(), oak = Blocks.OAK_PLANKS.defaultBlockState();
+        VoxelGrid<BlockState> g = VoxelGrid.empty();
+        fill(g, spruce, 2, 0, 0, 4, 16, 3);
+        fill(g, spruce, 12, 0, 0, 14, 16, 3);
+        for (int y : new int[]{2, 6, 10, 14}) fill(g, oak, 4, y, 1, 12, y + 1, 3);
+        return new Design(PieceKind.LADDER, List.of(g));
     }
 
     /** Oak door panel on the front side, a glass window in the upper half. */

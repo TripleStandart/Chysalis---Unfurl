@@ -1,6 +1,7 @@
 package dev.chysalis.unfurl.registry;
 
 import dev.chysalis.unfurl.Unfurl;
+import dev.chysalis.unfurl.block.*;
 import dev.chysalis.unfurl.block.ChiseledBedBlock;
 import dev.chysalis.unfurl.block.ChiseledDoorBlock;
 import dev.chysalis.unfurl.block.ChiseledTrapdoorBlock;
@@ -28,12 +29,24 @@ public final class UnfurlBlocks {
     public static final ChiseledBedBlock BED = register("chiseled_bed", ChiseledBedBlock::new,
             piece().pushReaction(PushReaction.POPPED));
 
+    public static final ChiseledFenceGateBlock FENCE_GATE = register("chiseled_fence_gate", ChiseledFenceGateBlock::new,
+            piece());
+    public static final ChiseledButtonBlock BUTTON = register("chiseled_button", ChiseledButtonBlock::new,
+            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+    public static final ChiseledLeverBlock LEVER = register("chiseled_lever", ChiseledLeverBlock::new,
+            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+    public static final ChiseledPressurePlateBlock PRESSURE_PLATE = register("chiseled_pressure_plate", ChiseledPressurePlateBlock::new,
+            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+    public static final ChiseledLadderBlock LADDER = register("chiseled_ladder", ChiseledLadderBlock::new,
+            piece().strength(0.4f).pushReaction(PushReaction.POPPED));
+
     public static final JoineryBenchBlock BENCH = register("joinery_bench", JoineryBenchBlock::new,
             BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD));
 
     public static final BlockEntityType<PieceBlockEntity> PIECE_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("piece"),
-            FabricBlockEntityTypeBuilder.create(PieceBlockEntity::new, DOOR, TRAPDOOR, BED).build());
+            FabricBlockEntityTypeBuilder.create(PieceBlockEntity::new, DOOR, TRAPDOOR, BED,
+                    FENCE_GATE, BUTTON, LEVER, PRESSURE_PLATE, LADDER).build());
 
     public static final BlockEntityType<JoineryBenchBlockEntity> BENCH_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("joinery_bench"),

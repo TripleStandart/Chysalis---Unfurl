@@ -36,6 +36,11 @@ public class ChiseledBedBlock extends BedBlock implements EntityBlock, PieceBloc
     }
 
     @Override
+    public VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame) {
+        return worldGrid(design, state);
+    }
+
+    @Override
     public PieceKind kind() {
         return PieceKind.BED;
     }

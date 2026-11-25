@@ -11,4 +11,12 @@ public interface PieceBlock {
 
     /** This part's voxels in world orientation for the given block state. */
     VoxelGrid<BlockState> worldGrid(Design design, BlockState state);
+
+    /** One drawn frame of an animated design in world orientation for this state (frame 0 = inactive look). */
+    VoxelGrid<BlockState> frameGrid(Design design, BlockState state, int frame);
+
+    /** The property that switches the piece between its two looks (open / powered), or null (beds, ladders). */
+    default net.minecraft.world.level.block.state.properties.BooleanProperty activeProperty() {
+        return null;
+    }
 }

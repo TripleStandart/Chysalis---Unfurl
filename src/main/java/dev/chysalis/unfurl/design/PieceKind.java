@@ -7,7 +7,12 @@ package dev.chysalis.unfurl.design;
 public enum PieceKind {
     DOOR(1, 2, 1),
     TRAPDOOR(1, 1, 1),
-    BED(1, 1, 2);
+    BED(1, 1, 2),
+    FENCE_GATE(1, 1, 1),
+    BUTTON(1, 1, 1),
+    LEVER(1, 1, 1),
+    PRESSURE_PLATE(1, 1, 1),
+    LADDER(1, 1, 1);
 
     public final int width, height, depth;
 
