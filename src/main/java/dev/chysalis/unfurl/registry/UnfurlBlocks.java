@@ -32,11 +32,11 @@ public final class UnfurlBlocks {
     public static final ChiseledFenceGateBlock FENCE_GATE = register("chiseled_fence_gate", ChiseledFenceGateBlock::new,
             piece());
     public static final ChiseledButtonBlock BUTTON = register("chiseled_button", ChiseledButtonBlock::new,
-            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+            piece().noCollision().forceSolidOff().strength(0.5f).pushReaction(PushReaction.POPPED));
     public static final ChiseledLeverBlock LEVER = register("chiseled_lever", ChiseledLeverBlock::new,
-            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+            piece().noCollision().forceSolidOff().strength(0.5f).pushReaction(PushReaction.POPPED));
     public static final ChiseledPressurePlateBlock PRESSURE_PLATE = register("chiseled_pressure_plate", ChiseledPressurePlateBlock::new,
-            piece().noCollision().strength(0.5f).pushReaction(PushReaction.POPPED));
+            piece().noCollision().forceSolidOff().strength(0.5f).pushReaction(PushReaction.POPPED));
     public static final ChiseledLadderBlock LADDER = register("chiseled_ladder", ChiseledLadderBlock::new,
             piece().strength(0.4f).pushReaction(PushReaction.POPPED));
 
@@ -60,6 +60,7 @@ public final class UnfurlBlocks {
                 .strength(2.0f, 3.0f)
                 .sound(SoundType.WOOD)
                 .noOcclusion()
+                .forceSolidOn() // rain and snow stop at doors, trapdoors, beds, gates, ladders like vanilla
                 .dynamicShape();
     }
 
