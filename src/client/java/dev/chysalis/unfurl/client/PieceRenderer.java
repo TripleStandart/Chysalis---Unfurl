@@ -49,7 +49,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     /** Per block entity client cache (kept in PieceBlockEntity.clientCache). */
     static final class Cache {
         Design design;
-        final Map<BlockState, ChysalisRender.Mesh> meshes = new HashMap<>();
+        /** Static meshes per (state, neighbour states): glass seams depend on the other door half. */
+        final Map<java.util.List<BlockState>, ChysalisRender.Mesh> meshes = new HashMap<>();
         final Map<BlockState, ChysalisRender.Mesh> closedLocal = new HashMap<>();
         /** Animated designs: frame meshes per (closed state, frame). */
         final Map<FrameKey, ChysalisRender.Mesh> frames = new HashMap<>();
@@ -126,14 +127,15 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             BlockState closedState = withOpen(st, false);
             int f = Math.round((animating ? t : open) * d.openFrame());
             state.mesh = c.frames.computeIfAbsent(new FrameKey(closedState, f),
-                    k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos()));
+                    k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos(),
+                            otherHalf(k.closed(), o -> frameGrid(d, o, k.frame()))));
             return;
         }
         if (animating && (st.getBlock() instanceof ChiseledDoorBlock || st.getBlock() instanceof ChiseledTrapdoorBlock)) {
             BlockState closedState = withOpen(st, false);
             Swing swing = swing(d, closedState);
             ChysalisRender.Mesh m = c.closedLocal.computeIfAbsent(closedState,
-                    k -> ChysalisRender.mesh(localClosed(d, k), view, be.getBlockPos()));
+                    k -> ChysalisRender.mesh(localClosed(d, k), view, be.getBlockPos(), otherHalf(k, o -> localClosed(d, o))));
             if (swing != null) {
                 state.closed = m;
                 state.swing = swing;
@@ -143,7 +145,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
         PieceBlockEntity.Baked b = be.baked(st);
         if (b == null) return;
-        state.mesh = c.meshes.computeIfAbsent(st, k -> ChysalisRender.mesh(b.grid(), view, be.getBlockPos()));
+        var level = be.getLevel();
+        var pos = be.getBlockPos();
+        java.util.List<BlockState> key = java.util.Arrays.asList(st, level.getBlockState(pos.above()), level.getBlockState(pos.below()),
+                level.getBlockState(pos.north()), level.getBlockState(pos.south()), level.getBlockState(pos.east()), level.getBlockState(pos.west()));
+        state.mesh = c.meshes.computeIfAbsent(key, k -> ChysalisRender.mesh(b.grid(), view, pos));
     }
 
     @Override
@@ -197,6 +203,23 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         float p = Math.min(1f, (now - c.start) / (float) c.duration);
         float e = c.linear ? p : p * p * (3 - 2 * p); // ease in-out for swings
         return c.from + (c.to - c.from) * e;
+    }
+
+    /**
+     * The other half of a door in the same space as this half (it swings / animates along), so glass
+     * between the halves joins without a seam; no neighbours (air) for single-block pieces.
+     */
+    static Map<net.minecraft.core.Direction, VoxelGrid<BlockState>> otherHalf(BlockState closed,
+                                                                             java.util.function.Function<BlockState, VoxelGrid<BlockState>> grid) {
+        if (!(closed.getBlock() instanceof ChiseledDoorBlock)) return Map.of();
+        boolean upper = closed.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER;
+        BlockState other = closed.setValue(DoorBlock.HALF, upper ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER);
+        try {
+            VoxelGrid<BlockState> g = grid.apply(other);
+            return g == null ? Map.of() : Map.of(upper ? net.minecraft.core.Direction.DOWN : net.minecraft.core.Direction.UP, g);
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
     }
 
     /** Frame f of an animated design for a placed piece (world orientation). */
