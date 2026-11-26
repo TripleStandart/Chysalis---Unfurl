@@ -79,6 +79,20 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             server.runCommand("tp @a -3.5 101 -1.5 0 25");
             ctx.waitTicks(60);
             ctx.takeScreenshot("unfurl_8_small_pieces");
+
+            // smooth motion: animated door (turns, back easing), sliding hatch, and still pieces swinging
+            server.runCommand("fill 11 100 -6 22 108 10 minecraft:air");
+            server.runCommand("fill 11 99 -6 22 99 10 minecraft:smooth_stone");
+            server.runOnServer(s -> motionScene(s.overworld()));
+            server.runCommand("tp @a 15.5 101.2 0.0 0 30");
+            ctx.waitTicks(60);
+            ctx.takeScreenshot("unfurl_9_motion_closed");
+            for (float f : new float[]{0.25f, 0.5f}) {
+                ctx.runOnClient(mc -> dev.chysalis.unfurl.client.PieceRenderer.debugProgress = f);
+                ctx.waitTicks(20); // rigs are computed off the render thread on first use
+                ctx.takeScreenshot("unfurl_9_motion_" + Math.round(f * 100));
+            }
+            ctx.runOnClient(mc -> dev.chysalis.unfurl.client.PieceRenderer.debugProgress = null);
         }
     }
 
@@ -134,6 +148,17 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             place(level, UnfurlBlocks.LADDER, new BlockPos(-2, y, 3), UnfurlBlocks.LADDER.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.NORTH), SampleDesigns.ladder());
         }
+    }
+
+    static void motionScene(ServerLevel level) {
+        place(level, UnfurlBlocks.DOOR, new BlockPos(13, 100, 3),
+                UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH), SampleDesigns.animatedDoor());
+        place(level, UnfurlBlocks.TRAPDOOR, new BlockPos(15, 100, 3),
+                UnfurlBlocks.TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.NORTH), SampleDesigns.slidingHatch());
+        place(level, UnfurlBlocks.DOOR, new BlockPos(17, 100, 3),
+                UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH), SampleDesigns.door());
+        place(level, UnfurlBlocks.TRAPDOOR, new BlockPos(19, 100, 3),
+                UnfurlBlocks.TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.NORTH), SampleDesigns.trapdoor());
     }
 
     static void open(ServerLevel level) {

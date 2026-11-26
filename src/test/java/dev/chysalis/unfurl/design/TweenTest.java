@@ -74,4 +74,67 @@ class TweenTest {
         int n1 = count(frames.get(0), 2), n3 = count(frames.get(2), 2);
         assertTrue(n1 <= n3 && n3 <= 512, "grows towards the floor slab: " + n1 + " .. " + n3);
     }
+
+    /** Moves every voxel centre of the rigid part by fraction f and checks it lands on material m in target. */
+    static void landsOn(Tween.Volume a, Tween.Rigid r, double f, Tween.Volume target, int m) {
+        double[] rot = r.rotation(f);
+        for (int c : r.cells()) {
+            double x = c % a.w() + 0.5 - r.pivot()[0], y = (c / a.w()) % a.h() + 0.5 - r.pivot()[1], z = c / (a.w() * a.h()) + 0.5 - r.pivot()[2];
+            double nx = rot[0] * x + rot[1] * y + rot[2] * z + r.pivot()[0] + f * r.slide()[0];
+            double ny = rot[3] * x + rot[4] * y + rot[5] * z + r.pivot()[1] + f * r.slide()[1];
+            double nz = rot[6] * x + rot[7] * y + rot[8] * z + r.pivot()[2] + f * r.slide()[2];
+            int i = target.idx((int) Math.floor(nx), (int) Math.floor(ny), (int) Math.floor(nz));
+            assertEquals(m, target.v()[i], "voxel " + c + " -> " + nx + "," + ny + "," + nz);
+        }
+    }
+
+    @Test
+    void rigidSlideIsContinuous() {
+        Tween.Volume a = vol(32, 16, 16), b = vol(32, 16, 16);
+        box(a, 1, 0, 0, 7, 16, 16, 9);   // a sash in the left cell
+        box(b, 1, 16, 0, 7, 32, 16, 9);  // slid into the right cell
+        Tween.Plan p = Tween.plan(a, b);
+        assertEquals(1, p.rigid().size());
+        assertTrue(p.fullyRigid());
+        Tween.Rigid r = p.rigid().get(0);
+        assertEquals(0, r.angle(), 1e-9);
+        assertEquals(16, r.slide()[0], 1e-6);
+        landsOn(a, r, 1, b, 1);
+        assertEquals(0, count(p.frame(0.5, false), 1)); // nothing morphs
+    }
+
+    @Test
+    void rigidSwingTurnsAboutTheHinge() {
+        Tween.Volume a = vol(16, 16, 16), b = vol(16, 16, 16);
+        box(a, 1, 0, 0, 13, 16, 16, 16);  // closed leaf along the front
+        box(b, 1, 0, 0, 0, 3, 16, 16);    // open along the left side
+        Tween.Plan p = Tween.plan(a, b);
+        assertEquals(1, p.rigid().size());
+        Tween.Rigid r = p.rigid().get(0);
+        assertEquals(Math.PI / 2, r.angle(), 1e-6);
+        assertEquals(1, Math.abs(r.axis()[1]), 1e-6); // about a vertical axis
+        landsOn(a, r, 1, b, 1);
+        landsOn(a, r, 0, a, 1);
+    }
+
+    @Test
+    void handleFollowsTheLeaf() {
+        Tween.Volume a = vol(16, 16, 16), b = vol(16, 16, 16);
+        box(a, 1, 0, 0, 13, 16, 16, 16);  // leaf along the front
+        box(a, 2, 12, 7, 11, 14, 9, 13);  // handle behind it, near the free edge
+        // open along the left side, turned so the handle side faces into the block (x' = 16 - z, z' = x)
+        box(b, 1, 0, 0, 0, 3, 16, 16);
+        box(b, 2, 3, 7, 12, 5, 9, 14);
+        Tween.Plan p = Tween.plan(a, b);
+        assertEquals(2, p.rigid().size());
+        Tween.Rigid leaf = p.rigid().get(0), handle = p.rigid().get(1);
+        assertEquals(Math.PI / 2, leaf.angle(), 1e-6);
+        assertEquals(leaf.angle(), handle.angle(), 1e-9);
+        for (int k = 0; k < 3; k++) {
+            assertEquals(leaf.pivot()[k], handle.pivot()[k], 1.0);
+            assertEquals(leaf.axis()[k], handle.axis()[k], 1e-9);
+        }
+        landsOn(a, leaf, 1, b, 1);
+        landsOn(a, handle, 1, b, 2);
+    }
 }

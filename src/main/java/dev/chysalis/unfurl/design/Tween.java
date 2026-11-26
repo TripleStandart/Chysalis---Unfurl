@@ -18,11 +18,13 @@ public final class Tween {
     static final double MATCH = 0.6;
     /** Distance assumed for a material missing from one key frame (how fast it fades). */
     static final double FAR = 12;
+    /** How much worse a leader's move may fit a detail and still be preferred over its own best move. */
+    static final double FOLLOW = 0.15;
 
     private Tween() {}
 
     public record Volume(int w, int h, int d, int[] v) {
-        int idx(int x, int y, int z) { return x + w * (y + h * z); }
+        public int idx(int x, int y, int z) { return x + w * (y + h * z); }
         boolean inside(int x, int y, int z) { return x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d; }
     }
 
@@ -34,6 +36,83 @@ public final class Tween {
     public static List<int[]> between(Volume a, Volume b, int n) {
         List<int[]> out = new ArrayList<>();
         if (n <= 0) return out;
+        Plan plan = plan(a, b);
+        for (int k = 1; k <= n; k++) out.add(plan.frame(k / (double) (n + 1), true));
+        return out;
+    }
+
+    /**
+     * A cluster of bits that keeps its shape from A to B: its voxels in A (indices into A's volume) and its
+     * move. At fraction f a point x of the part is at {@code R(axis, angle * f) (x - pivot) + pivot + f * slide}
+     * (voxel units, voxel centres at +0.5), which is A at f = 0 and exactly B at f = 1.
+     */
+    public record Rigid(int material, int[] cells, double[] pivot, double[] axis, double angle, double[] slide) {
+        /** Row-major 3x3 rotation at fraction f. */
+        public double[] rotation(double f) {
+            return angle > 1e-6 ? Tween.rotation(axis, angle * f) : new double[]{1, 0, 0, 0, 1, 0, 0, 0, 1};
+        }
+    }
+
+    /** Everything needed to make any in-between pose from A to B. */
+    public static final class Plan {
+        final Volume a;
+        final List<Part> rigidA;
+        final List<Move> moves;
+        final List<Integer> mats;
+        final List<double[]> sdA, sdB, order;
+        final List<Rigid> rigid;
+
+        Plan(Volume a, List<Part> rigidA, List<Move> moves, List<Integer> mats, List<double[]> sdA, List<double[]> sdB,
+             List<double[]> order) {
+            this.a = a;
+            this.rigidA = rigidA;
+            this.moves = moves;
+            this.mats = mats;
+            this.sdA = sdA;
+            this.sdB = sdB;
+            this.order = order;
+            List<Rigid> r = new ArrayList<>();
+            for (int i = 0; i < rigidA.size(); i++) r.add(rigidOf(rigidA.get(i), moves.get(i)));
+            this.rigid = List.copyOf(r);
+        }
+
+        /** The parts that move as one piece (renderers draw these with continuous transforms). */
+        public List<Rigid> rigid() {
+            return rigid;
+        }
+
+        /** True if every bit belongs to a rigid part (nothing morphs). */
+        public boolean fullyRigid() {
+            return mats.isEmpty();
+        }
+
+        /** Pose at fraction f (0 = A, 1 = B); withRigid false leaves the rigid parts out (only what morphs). */
+        public int[] frame(double f, boolean withRigid) {
+            int size = a.v().length;
+            int[] frame = new int[size];
+            for (int mi = 0; mi < mats.size(); mi++) {
+                int m = mats.get(mi);
+                double[] key = order.get(mi);
+                if (key != null) {
+                    boolean grows = sdB.get(mi)[0] == 1;
+                    for (int i = 0; i < size; i++) {
+                        if (Double.isNaN(key[i]) || frame[i] != 0) continue;
+                        if (grows ? key[i] < f : key[i] < 1 - f) frame[i] = m;
+                    }
+                    continue;
+                }
+                double[] da = sdA.get(mi), db = sdB.get(mi);
+                for (int i = 0; i < size; i++) {
+                    if ((1 - f) * da[i] + f * db[i] <= 0 && frame[i] == 0) frame[i] = m;
+                }
+            }
+            if (withRigid) for (int r = 0; r < rigidA.size(); r++) place(a, rigidA.get(r), moves.get(r), f, frame);
+            return frame;
+        }
+    }
+
+    /** Matches the parts of A and B and prepares the blend of the rest. */
+    public static Plan plan(Volume a, Volume b) {
         List<Part> pa = parts(a), pb = parts(b);
         boolean[] usedB = new boolean[pb.size()];
         List<Part> rigidA = new ArrayList<>();
@@ -54,6 +133,24 @@ public final class Tween {
                 double ratio = q.cells().length / (double) p.cells().length;
                 if (ratio < 0.7 || ratio > 1.43) continue;
                 Move m = bestMove(a, p, b, q);
+                // a detail on a part that already moves (a handle on a leaf) follows that part's move when
+                // it fits about as well: one rigid body instead of pieces turning their own ways
+                for (Move lead : moves) {
+                    double[] r = lead.r(), lt = lead.t();
+                    double rx = r[0] * p.cx() + r[1] * p.cy() + r[2] * p.cz();
+                    double ry = r[3] * p.cx() + r[4] * p.cy() + r[5] * p.cz();
+                    double rz = r[6] * p.cx() + r[7] * p.cy() + r[8] * p.cz();
+                    // the leader's move must bring the detail (nearly) to its place in B ...
+                    double dx = rx + lt[0] - q.cx(), dy = ry + lt[1] - q.cy(), dz = rz + lt[2] - q.cz();
+                    if (dx * dx + dy * dy + dz * dz > 1.5 * 1.5) continue;
+                    // ... and with the leader's turn (centred on the detail) the shapes must agree
+                    double[] t = {q.cx() - rx, q.cy() - ry, q.cz() - rz};
+                    double sc = score(a, p, b, q, r, t);
+                    if (sc >= MATCH && (m == null || sc >= m.score() - FOLLOW)) {
+                        m = new Move(r, t, sc);
+                        break;
+                    }
+                }
                 if (m != null && (best == null || m.score() > best.score())) {
                     best = m;
                     bestJ = j;
@@ -109,29 +206,7 @@ public final class Tween {
             sdB.add(inB ? new double[]{1} : new double[]{0});
             order.add(key);
         }
-        for (int k = 1; k <= n; k++) {
-            double f = k / (double) (n + 1);
-            int[] frame = new int[size];
-            for (int mi = 0; mi < mats.size(); mi++) {
-                int m = mats.get(mi);
-                double[] key = order.get(mi);
-                if (key != null) {
-                    boolean grows = sdB.get(mi)[0] == 1;
-                    for (int i = 0; i < size; i++) {
-                        if (Double.isNaN(key[i]) || frame[i] != 0) continue;
-                        if (grows ? key[i] < f : key[i] < 1 - f) frame[i] = m;
-                    }
-                    continue;
-                }
-                double[] da = sdA.get(mi), db = sdB.get(mi);
-                for (int i = 0; i < size; i++) {
-                    if ((1 - f) * da[i] + f * db[i] <= 0 && frame[i] == 0) frame[i] = m;
-                }
-            }
-            for (int r = 0; r < rigidA.size(); r++) place(a, rigidA.get(r), moves.get(r), f, frame);
-            out.add(frame);
-        }
-        return out;
+        return new Plan(a, rigidA, moves, mats, sdA, sdB, order);
     }
 
     /** Distance to the occupied voxels of the other key frame, or (if it is empty) to the part's centre. */
@@ -226,6 +301,25 @@ public final class Tween {
         return r[0] + r[4] + r[8];
     }
 
+    /** Overlap (IoU) of part p moved by (r, t) with part q. */
+    static double score(Volume a, Part p, Volume b, Part q, double[] r, double[] t) {
+        java.util.Set<Integer> target = new java.util.HashSet<>();
+        for (int c : q.cells()) target.add(c);
+        int hits = 0;
+        java.util.Set<Integer> moved = new java.util.HashSet<>();
+        for (int c : p.cells()) {
+            double x = c % a.w() + 0.5, y = (c / a.w()) % a.h() + 0.5, z = c / (a.w() * a.h()) + 0.5;
+            int nx = (int) Math.floor(r[0] * x + r[1] * y + r[2] * z + t[0]);
+            int ny = (int) Math.floor(r[3] * x + r[4] * y + r[5] * z + t[1]);
+            int nz = (int) Math.floor(r[6] * x + r[7] * y + r[8] * z + t[2]);
+            if (!b.inside(nx, ny, nz)) continue;
+            int i = b.idx(nx, ny, nz);
+            if (moved.add(i) && target.contains(i)) hits++;
+        }
+        double union = p.cells().length + q.cells().length - hits;
+        return union <= 0 ? 0 : hits / union;
+    }
+
     static Move bestMove(Volume a, Part p, Volume b, Part q) {
         java.util.Set<Integer> target = new java.util.HashSet<>();
         for (int c : q.cells()) target.add(c);
@@ -252,25 +346,77 @@ public final class Tween {
             all.add(m);
             if (best == null || score > best.score() + 1e-9) best = m;
         }
-        // symmetric parts fit several ways: take the one whose half-way pose stays inside the piece most
+        // symmetric parts fit several ways: prefer the move under which the rest of the design lands on
+        // matching bits too (a leaf turns so its handle ends up where B has it), then the one whose
+        // half-way pose stays inside the piece most (ties keep the smaller turn)
         if (best != null && best.score() > 0) {
             Move pick = best;
-            int keep = -1;
+            long bestKey = Long.MIN_VALUE;
+            java.util.Set<Integer> own = new java.util.HashSet<>();
+            for (int c : p.cells()) own.add(c);
             for (Move m : all) {
                 if (m.score() < best.score() - 1e-9) continue;
+                int follow = follow(a, b, own, m);
                 int[] tmp = new int[a.v().length];
                 place(a, p, m, 0.5, tmp);
                 int n = 0;
                 for (int c : tmp) if (c != 0) n++;
-                n = Math.min(n, p.cells().length); // only clipping counts against a move; ties keep the smaller turn
-                if (n > keep) {
-                    keep = n;
+                n = Math.min(n, p.cells().length); // only clipping counts against a move
+                long key = ((long) follow << 32) | n;
+                if (key > bestKey) {
+                    bestKey = key;
                     pick = m;
                 }
             }
             best = pick;
         }
         return best;
+    }
+
+    /** The continuous form of a part's move (pivot, axis, angle, slide; see {@link Rigid}). */
+    static Rigid rigidOf(Part p, Move m) {
+        double[] r = m.r(), t = m.t();
+        double angle = Math.acos(Math.max(-1, Math.min(1, (trace(r) - 1) / 2)));
+        double[] axis = axisOf(r, angle);
+        double[] centre = {p.cx(), p.cy(), p.cz()};
+        double[] pivot = centre, slide = t;
+        if (angle > 1e-6) {
+            double[] mI = {1 - r[0], -r[1], -r[2], -r[3], 1 - r[4], -r[5], -r[6], -r[7], 1 - r[8]};
+            double eps = 1e-3;
+            double[] ata = new double[9], atb = new double[3];
+            for (int i = 0; i < 3; i++) {
+                for (int j = 0; j < 3; j++) {
+                    double s = 0;
+                    for (int k = 0; k < 3; k++) s += mI[k * 3 + i] * mI[k * 3 + j];
+                    ata[i * 3 + j] = s + (i == j ? eps : 0);
+                }
+                double s = 0;
+                for (int k = 0; k < 3; k++) s += mI[k * 3 + i] * t[k];
+                atb[i] = s + eps * centre[i];
+            }
+            pivot = solve(ata, atb);
+            double along = t[0] * axis[0] + t[1] * axis[1] + t[2] * axis[2];
+            slide = new double[]{axis[0] * along, axis[1] * along, axis[2] * along};
+        } else {
+            angle = 0;
+        }
+        return new Rigid(p.material(), p.cells(), pivot, axis, angle, slide);
+    }
+
+    /** Bits of A outside the part that a move takes onto the same material in B. */
+    static int follow(Volume a, Volume b, java.util.Set<Integer> own, Move m) {
+        double[] r = m.r(), t = m.t();
+        int n = 0;
+        int[] v = a.v();
+        for (int c = 0; c < v.length; c++) {
+            if (v[c] == 0 || own.contains(c)) continue;
+            double x = c % a.w() + 0.5, y = (c / a.w()) % a.h() + 0.5, z = c / (a.w() * a.h()) + 0.5;
+            int nx = (int) Math.floor(r[0] * x + r[1] * y + r[2] * z + t[0]);
+            int ny = (int) Math.floor(r[3] * x + r[4] * y + r[5] * z + t[1]);
+            int nz = (int) Math.floor(r[6] * x + r[7] * y + r[8] * z + t[2]);
+            if (b.inside(nx, ny, nz) && b.v()[b.idx(nx, ny, nz)] == v[c]) n++;
+        }
+        return n;
     }
 
     /** Writes part p moved by fraction f of the move into the frame (inverse mapping: no holes). */

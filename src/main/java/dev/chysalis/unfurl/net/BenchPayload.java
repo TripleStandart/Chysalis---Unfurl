@@ -13,6 +13,8 @@ public record BenchPayload(BlockPos pos, int op, int arg) implements CustomPacke
     public static final int SET_STATES = 4, SET_BETWEEN = 5, SCRUB = 6, PREV = 7, NEXT = 8;
     /** Fill the in-between frames from the states (tweening). */
     public static final int TWEEN = 9;
+    /** Motion settings (arg = Motion#pack). */
+    public static final int SET_MOTION = 10;
 
     public static final Type<BenchPayload> TYPE = new Type<>(Unfurl.id("bench"));
 

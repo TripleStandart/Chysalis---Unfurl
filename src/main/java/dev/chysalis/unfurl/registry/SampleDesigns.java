@@ -14,7 +14,7 @@ public final class SampleDesigns {
     private SampleDesigns() {}
 
     public static List<Design> all() {
-        return List.of(door(), trapdoor(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
+        return List.of(door(), animatedDoor(), trapdoor(), slidingHatch(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
     }
 
     /** Spruce posts, two oak rails and a middle stile (standing, facing the builder). */
@@ -76,6 +76,34 @@ public final class SampleDesigns {
         // a small handle on the side away from the hinge
         fill(lower, Blocks.IRON_BLOCK.defaultBlockState(), 12, 14, 12, 14, 16, 13);
         return new Design(PieceKind.DOOR, List.of(lower, upper));
+    }
+
+    /**
+     * The sample door as a two-state animation: open = both halves turned a quarter turn (the leaf along the
+     * hinge side, the handle facing into the block). Moves smoothly with a slight overshoot (back, out).
+     */
+    public static Design animatedDoor() {
+        Design closed = door();
+        List<VoxelGrid<BlockState>> open = new java.util.ArrayList<>();
+        for (VoxelGrid<BlockState> g : closed.cells()) {
+            open.add(VoxelGrid.of(g.palette(), dev.chysalis.voxel.VoxelTransforms.rotate(g.raw(), dev.chysalis.voxel.Voxels.AXIS_Y, 3)));
+        }
+        return new Design(PieceKind.DOOR, closed.cells(), new Design.Animation(2, 0, List.of(closed.cells(), open)),
+                new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.BACK, false, true, 500));
+    }
+
+    /**
+     * A hatch of two leaves: opening slides the front (oak) leaf back over the spruce one. Smooth, cubic in-out.
+     */
+    public static Design slidingHatch() {
+        BlockState spruce = Blocks.SPRUCE_PLANKS.defaultBlockState(), oak = Blocks.OAK_PLANKS.defaultBlockState();
+        VoxelGrid<BlockState> closed = VoxelGrid.empty(), open = VoxelGrid.empty();
+        fill(closed, spruce, 0, 0, 0, 16, 2, 8);
+        fill(closed, oak, 0, 0, 8, 16, 2, 16);
+        fill(open, spruce, 0, 0, 0, 16, 2, 8);
+        fill(open, oak, 0, 2, 0, 16, 4, 8);
+        return new Design(PieceKind.TRAPDOOR, List.of(closed), new Design.Animation(2, 0, List.of(List.of(closed), List.of(open))),
+                new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.CUBIC, true, true, 600));
     }
 
     /** Spruce slab with a birch cross. */

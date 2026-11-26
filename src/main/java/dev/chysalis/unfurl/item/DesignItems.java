@@ -35,6 +35,16 @@ final class DesignItems {
             tooltip.accept(Component.translatable("item.unfurl.design.anim", d.animation().states(), d.frameCount())
                     .withStyle(ChatFormatting.AQUA));
         }
+        {
+            var m = d.motion();
+            String ends = m.easeIn() && m.easeOut() ? " in-out" : m.easeIn() ? " in" : m.easeOut() ? " out" : "";
+            Component curve = m.easing() == dev.chysalis.unfurl.design.Easing.LINEAR || ends.isEmpty()
+                    ? Component.translatable("unfurl.easing.linear")
+                    : Component.translatable("unfurl.easing." + m.easing().id()).append(ends);
+            tooltip.accept(Component.translatable("item.unfurl.design.motion",
+                    Component.translatable(m.smooth() ? "unfurl.motion.smooth" : "unfurl.motion.frames"), curve)
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
         List<Map.Entry<BlockState, Integer>> order = new ArrayList<>(counts.entrySet());
         order.sort((a, b) -> b.getValue() - a.getValue());
         int shown = 0;

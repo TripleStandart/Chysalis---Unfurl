@@ -51,6 +51,7 @@ public final class BenchOps {
             case BenchPayload.NEXT -> next(player, level, p.pos(), bench);
             case BenchPayload.TWEEN -> tween(player, level, p.pos(), bench);
             case BenchPayload.TOGGLE_FRAME -> bench.setShowFrame(!bench.showFrame());
+            case BenchPayload.SET_MOTION -> bench.setMotion(dev.chysalis.unfurl.design.Motion.unpack(p.arg()));
             case BenchPayload.CRAFT -> craft(player, level, p.pos(), bench);
             default -> {}
         }
@@ -414,7 +415,7 @@ public final class BenchOps {
             }
         }
         Design design = new Design(bench.mode(), frames.get(0),
-                new Design.Animation(bench.states(), bench.between(), frames));
+                new Design.Animation(bench.states(), bench.between(), frames), bench.motion());
         // the design takes the world frame and the pool; settle so it holds exactly its value
         if (!settle(player, bench, design.value(), Map.of(), counts(cur.cells()))) return;
         bench.setPool(Map.of());
@@ -443,7 +444,7 @@ public final class BenchOps {
             return;
         }
         for (BlockPos wp : cap.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        ItemStack out = Pieces.stackOf(cap.design());
+        ItemStack out = Pieces.stackOf(cap.design().withMotion(bench.motion()));
         if (!player.getInventory().add(out)) dropAt(player, out);
         level.playSound(null, benchPos, SoundType.WOOD.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 0.8f);
         actionBar(player, Component.translatable("unfurl.msg.crafted", out.getHoverName()));

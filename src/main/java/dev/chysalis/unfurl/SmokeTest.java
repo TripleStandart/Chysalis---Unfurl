@@ -67,6 +67,7 @@ public final class SmokeTest {
     private void run(ServerLevel level) {
         level.getChunk(0, 0);
         BlockPos base = new BlockPos(2, 200, 2);
+        motion(level);
         door(level, base);
         trapdoor(level, base.offset(4, 0, 0));
         bed(level, base.offset(8, 0, 0));
@@ -178,6 +179,43 @@ public final class SmokeTest {
         check(ok && na == 1024 && nb == 1024, "wrench: box move carries bits into the next block (" + na + " + " + nb + ")");
         boolean refused = !dev.chysalis.logic.RegionOps.move(player, level, a, b, 16, 0, 0);
         check(refused, "wrench: a move that would push bits out of the box is refused");
+    }
+
+    /** Motion settings: saved with the design; old items keep their way of moving; samples move as rigid bodies. */
+    private void motion(ServerLevel level) {
+        var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        Design door = SampleDesigns.animatedDoor();
+        var tag = Design.CODEC.encodeStart(ops, door).getOrThrow();
+        Design back = Design.CODEC.parse(ops, tag).getOrThrow();
+        check(back.motion().equals(door.motion()) && back.motion().easing() == dev.chysalis.unfurl.design.Easing.BACK,
+                "motion: saved and loaded " + back.motion());
+        // a 0.5 design: an animation with frames between and no motion field keeps playing its frames
+        Design sample = SampleDesigns.door();
+        Design framesAnim = new Design(sample.kind(), sample.cells(), new Design.Animation(2, 1, List.of(sample.cells(), sample.cells(), sample.cells())));
+        var old = (net.minecraft.nbt.CompoundTag) Design.CODEC.encodeStart(ops, framesAnim).getOrThrow();
+        old.remove("motion");
+        check(!Design.CODEC.parse(ops, old).getOrThrow().motion().smooth(), "motion: old frame animations keep their frames");
+        var oldStill = (net.minecraft.nbt.CompoundTag) Design.CODEC.encodeStart(ops, sample).getOrThrow();
+        oldStill.remove("motion");
+        check(Design.CODEC.parse(ops, oldStill).getOrThrow().motion().equals(dev.chysalis.unfurl.design.Motion.DEFAULT),
+                "motion: old still designs get the default");
+
+        var plan = dev.chysalis.unfurl.design.Tweening.plan(door.kind(), door.animation().frames().get(0), door.animation().frames().get(1));
+        check(plan.fullyRigid() && plan.rigid().size() == 3, "motion: door leaf, window and handle move rigidly (" + plan.rigid().size() + ")");
+        boolean together = true;
+        for (var r : plan.rigid()) {
+            var lead = plan.rigid().get(0);
+            together &= Math.abs(r.angle() - lead.angle()) < 1e-6 && Math.abs(r.axis()[1] - lead.axis()[1]) < 1e-6
+                    && Math.abs(r.pivot()[0] - lead.pivot()[0]) < 1.0 && Math.abs(r.pivot()[2] - lead.pivot()[2]) < 1.0;
+        }
+        check(together, "motion: window and handle turn with the leaf");
+        Design hatch = SampleDesigns.slidingHatch();
+        var hp = dev.chysalis.unfurl.design.Tweening.plan(hatch.kind(), hatch.animation().frames().get(0), hatch.animation().frames().get(1));
+        boolean slides = false;
+        for (var r : hp.rigid()) {
+            if (r.angle() == 0 && Math.abs(r.slide()[1] - 2) < 1e-6 && Math.abs(r.slide()[2] + 8) < 1e-6) slides = true;
+        }
+        check(hp.fullyRigid() && slides, "motion: hatch leaf slides back and up");
     }
 
     /** An animation is worth, per material, the most any frame uses (copies are free). */
