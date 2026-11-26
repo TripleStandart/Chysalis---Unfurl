@@ -179,7 +179,7 @@ public class BenchScreen extends Screen {
         // motion: label and a plot of the easing curve (overshoot shows above / below the box)
         dev.chysalis.unfurl.design.Motion m = be.motion();
         UiDraw.text(g, font, Component.translatable("unfurl.motion.label").getString(), left + 8, motionY + 1, 0xFFDDDDDD);
-        int px = left + W - 8 - 60, py = motionY + 1, pw = 60, ph = 9;
+        int px = left + W - 8 - 60, py = motionY - 3, pw = 60, ph = 13;
         UiDraw.frame(g, px, py, pw, ph, 0xFF404040);
         for (int i = 0; i < pw; i++) {
             double e = m.ease(i / (double) (pw - 1));

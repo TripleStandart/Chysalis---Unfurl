@@ -8,22 +8,27 @@ Jars are on the [Releases page](https://github.com/TripleStandart/Chysalis---Unf
 
 **Making a release:** raise `mod_version` in `gradle.properties` and push to `main`. GitHub Actions builds, runs the tests and the server smoke test, and publishes `v<mod_version>`.
 
-## How to use it (0.1.0)
+## How to use it
 
 1. **Craft a Joinery Bench:** a Chysalis chisel above a crafting table, with planks on both sides (`. C . / P T P`).
-2. **Place it and right-click it.** Choose **Door**, **Trapdoor** or **Bed**. The bench faces you; its build frame sits on top of it and is outlined in the world:
-   white = empty cell, green = usable, red = a block that can't go into a design.
-3. **Build the piece life-size inside the frame** with the normal Chysalis tools (chisel, bits, bag, stamp, blueprint...). A cell can hold a chiseled block, a plain block (full, slab, stair) or air, but every cell needs some bits.
-4. **Press Craft.** The frame's blocks are used up and you get e.g. *Chiseled Door (Oak Planks)*. Place it and it behaves like the vanilla piece; mine it and you get the item back.
+2. **Place it and right-click it.** Choose what to build: door, trapdoor, bed, fence gate, button, lever, pressure plate or ladder. The build frame sits on top of the bench and is outlined in the world (white = empty, green = usable, red = can't be used).
+3. **Build the piece life-size inside the frame** with the normal Chysalis tools. Every cell needs some bits.
+4. **Press Craft.** The frame's blocks become one item, e.g. *Chiseled Door (Oak Planks)*. Placed, it behaves like the vanilla piece (redstone, villagers, sleeping...); mined, it gives the item back.
 
-| Piece | Frame | How to build it | In the world |
-|---|---|---|---|
-| Door | 1 wide, 2 high | The front faces you, the hinge is on your left. | Vanilla door behaviour: hinge side from neighbours (right hinge = mirrored design), opens by hand and redstone, villagers use it, zombies can break it. Opening turns the voxels a quarter turn, like vanilla's open shape. |
-| Trapdoor | 1 x 1 | Lying closed; the hinge is the far edge. | Vanilla trapdoor placement (top / bottom half, against walls), opens by hand and redstone; open = swung up against the hinge side. Upper-half trapdoors are the design upside down. |
-| Bed | 1 wide, 2 deep | Foot nearest you, head behind it. | A real bed: sleeping, respawn point, skipping the night, explodes in the Nether. |
+### Animations
 
-Shapes are exact: collision and outline follow the voxels in every state. Textures are seamless, rendered through Chysalis' own mesher, baked into the chunk mesh (no per-frame cost).
-The creative tab has a sample door, trapdoor and bed to try right away.
+The bench's physical controls draw an animation: the front sliders set the number of **states** (closed, open, and up to six in between) and the **frames between** two states; the side slider scrubs, PREV / NEXT step between states, and **TWEEN** fills the in-between frames automatically. Each state is a full set of bits, but an animation only costs the most bits any frame uses.
+
+### Motion (0.6)
+
+The bench screen's **Motion** row decides how crafted pieces move:
+
+* **Smooth** (default): every cluster of bits that keeps its shape between two states (a leaf, a sash, a handle, a lever arm) moves continuously: it turns about its pivot and slides, instead of hopping voxel by voxel. Details attached to a moving part follow it. Bits that change shape morph in a few steps. You only need to build the states; frames between are not used.
+* **Frames**: plays the drawn / tweened frames one after another (how 0.5 animations moved, and still the way for hand-drawn effects).
+* **Easing**: linear, sine, quad, cubic, quart, expo, circ, back, elastic, bounce, with **In** and **Out** switches (both = in-out, one = only that end, neither = linear). The small plot shows the curve; back, elastic and bounce overshoot (a door can swing a little past open and settle).
+* **Time**: auto, or 0.15 s to 3 s.
+
+Still doors and trapdoors use the easing and time for their swing too. The creative tab has an animated door and a sliding hatch to try.
 
 ## Why "build in the world" instead of an editor inside the bench
 
@@ -37,16 +42,13 @@ The bench screen can still grow a small 3D preview (turntable of the captured st
 
 ## Roadmap
 
-Planned order; each step keeps the previous ones working.
+Done: bench and frame (0.1), door, trapdoor, bed, Chysalis API, 3D item icons (0.2), handles and hinges (0.3), animation bench, bit economy (0.4), fence gate, button, lever, pressure plate, ladder, tweening (0.5), smooth motion with easing (0.6).
 
-1. **Done (0.1):** bench + frame, door, trapdoor, bed.
-2. **Multi-state pieces** (the core of everything below): the bench stores a list of captured states; right-click a placed piece to step to the next state (or play the frames in between as an animation). Each state is a complete set of bits, so the frames weigh about the same. Bench screen: state list, "capture as state N", "load state N back into the frame" (to tweak a copy for the next frame; paid in bits).
-   Data model: one design = kind + footprint + list of states, each state = cell offset -> voxel grid. Cells may appear and disappear between states (a sliding window occupies other cells than a closed one); toggling checks that the new cells are free and refuses with a message otherwise.
-3. **Big doors and gates:** frame size chosen in the bench (e.g. 2 x 3, with a sensible cap such as 4 x 4 to bound the sweep area); the opening state is either derived (swing around the hinge column, checked for room) or built explicitly as state 2.
-4. **Sliding trapdoors / windows:** a state that moves sideways instead of swinging; just a multi-state piece whose states occupy different cells.
-5. **Seats:** mark a sitting spot (the bench screen picks the voxel surface); right-click to sit (invisible seat entity), several spots per piece for benches and sofas.
-6. **Beds with several sleeping slots** (double beds): one sleeping spot per head cell.
-7. **Custom ladders:** a climbable piece (each cell climbable like a ladder, optionally one-sided).
+Next, in order:
+1. **Sliding windows and doors across blocks:** pieces whose moving part crosses into the neighbouring block (a 2-wide window whose sash slides over the other half). The smooth motion already draws parts that cross block borders; this needs a 2-wide piece type.
+2. **Big doors and gates** (frame size chosen on the bench, up to about 4 x 4; the swing is checked for room).
+3. **Seats** (sitting spots on any piece), **double beds** (one sleeping spot per head cell).
+4. A **motion preview** on the bench (play the motion in the frame before crafting).
 
 More ideas that fit the same machinery: chiseled **fence gates**, **buttons / levers / pressure plates** (a pressed state), **chests and barrels** with a chiseled look (storage block entity under the design), **lamps** that switch between a lit and unlit state with light emission, **item frames / shelves** (display spots), **signs** with a chiseled board, and **drawbridges / hatches** driven by redstone with animation.
 
