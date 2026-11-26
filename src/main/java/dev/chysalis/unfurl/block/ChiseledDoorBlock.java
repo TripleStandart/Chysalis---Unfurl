@@ -54,6 +54,17 @@ public class ChiseledDoorBlock extends DoorBlock implements EntityBlock, PieceBl
     }
 
     @Override
+    public boolean isAnchor(BlockState state) {
+        return state.getValue(HALF) == DoubleBlockHalf.LOWER;
+    }
+
+    @Override
+    public List<PieceCell> pieceCells(BlockState anchor) {
+        return List.of(new PieceCell(0, 0, 0, anchor.setValue(HALF, DoubleBlockHalf.LOWER)),
+                new PieceCell(0, 1, 0, anchor.setValue(HALF, DoubleBlockHalf.UPPER)));
+    }
+
+    @Override
     public PieceKind kind() {
         return PieceKind.DOOR;
     }

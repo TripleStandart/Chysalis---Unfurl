@@ -21,7 +21,7 @@ import java.util.Map;
  * <p>Immutable by convention: the grids are copied in and must not be modified. The same record backs the
  * item component and the block entities of every placed part.
  */
-public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation) {
+public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation, Motion motion) {
 
     /**
      * Frames of an animated design, drawn on the bench: {@code states} key states with {@code between}
@@ -46,7 +46,34 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     }
 
     public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
-        this(kind, cells, null);
+        this(kind, cells, null, null);
+    }
+
+    public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation) {
+        this(kind, cells, animation, null);
+    }
+
+    /** The same design moving another way. */
+    public Design withMotion(Motion m) {
+        return new Design(kind, cells, animation, m);
+    }
+
+    /** Number of key states (1 for a still design). */
+    public int keyStates() {
+        return animation == null ? 1 : animation.states();
+    }
+
+    /** Frame index of key state s. */
+    public int stateFrame(int s) {
+        return animation == null ? 0 : animation.stateFrame(s);
+    }
+
+    /**
+     * Motion of designs saved before 0.6 (no motion field): still designs and key-state-only animations move
+     * smoothly; animations with in-between frames keep playing their frames as they did.
+     */
+    static Motion legacyMotion(Animation a) {
+        return a != null && a.between() > 0 ? new Motion(false, Easing.LINEAR, false, false, 0) : Motion.DEFAULT;
     }
 
     public Design {
@@ -58,6 +85,7 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
                 || animation.states() < 2)) {
             animation = null;
         }
+        if (motion == null) motion = Motion.DEFAULT;
     }
 
     public boolean animated() {
@@ -165,8 +193,12 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     public static final Codec<Design> CODEC = RecordCodecBuilder.<Design>create(i -> i.group(
             KIND.fieldOf("kind").forGetter(Design::kind),
             ChysalisApi.GRID_CODEC.listOf().fieldOf("cells").forGetter(Design::cells),
-            ANIMATION.optionalFieldOf("animation").forGetter(d -> java.util.Optional.ofNullable(d.animation()))
-    ).apply(i, (kind, cells, anim) -> new Design(kind, fit(kind, cells), anim.map(a -> fitAnim(kind, a)).orElse(null))));
+            ANIMATION.optionalFieldOf("animation").forGetter(d -> java.util.Optional.ofNullable(d.animation())),
+            Motion.CODEC.optionalFieldOf("motion").forGetter(d -> java.util.Optional.of(d.motion()))
+    ).apply(i, (kind, cells, anim, motion) -> {
+        Animation a = anim.map(x -> fitAnim(kind, x)).orElse(null);
+        return new Design(kind, fit(kind, cells), a, motion.orElseGet(() -> legacyMotion(a)));
+    }));
 
     private static Animation fitAnim(PieceKind kind, Animation a) {
         List<List<VoxelGrid<BlockState>>> frames = new ArrayList<>();

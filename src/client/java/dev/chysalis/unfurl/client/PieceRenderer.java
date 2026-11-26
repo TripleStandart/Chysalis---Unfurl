@@ -44,6 +44,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         ChysalisRender.Mesh closed; // animating: the closed mesh in local space
         Swing swing;                // animating: how to move it
         float t;                    // 0 closed .. 1 open
+        java.util.List<MotionRig.Placed> placed; // smooth motion: meshes with their transforms
     }
 
     /** Per block entity client cache (kept in PieceBlockEntity.clientCache). */
@@ -58,8 +59,14 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         float from, to = -1;
         long start;
         long duration = SWING_MS;
-        boolean linear;
+        dev.chysalis.unfurl.design.Motion motion = dev.chysalis.unfurl.design.Motion.DEFAULT;
     }
+
+    /**
+     * Test hook (client game test): when set, animated pieces are drawn at this point of their motion
+     * (0 closed .. 1 open, before easing) instead of following the clock.
+     */
+    public static volatile Float debugProgress;
 
     record FrameKey(BlockState closed, int frame) {}
 
@@ -84,6 +91,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         state.mesh = null;
         state.closed = null;
         state.swing = null;
+        state.placed = null;
         Design d = be.design();
         BlockState st = be.getBlockState();
         if (d == null || be.getLevel() == null || !(st.getBlock() instanceof PieceBlock)) return;
@@ -91,9 +99,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         if (c == null) {
             c = new Cache();
             c.design = d;
-            if (d.animated()) {
-                c.duration = Math.max(SWING_MS, d.openFrame() * FRAME_MS);
-                c.linear = true; // drawn frames are evenly spaced in time
+            c.motion = d.motion();
+            if (d.animated() && !c.motion.smooth()) {
+                c.duration = c.motion.durationMs() > 0 ? c.motion.durationMs() : Math.max(SWING_MS, d.openFrame() * FRAME_MS);
+            } else {
+                c.duration = c.motion.duration(Math.max(1, d.keyStates() - 1), SWING_MS);
             }
             be.clientCache = c;
         }
@@ -112,6 +122,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         c.shown = st;
         float t = current(c, now);
         boolean animating = open >= 0 && c.start != 0 && now - c.start < c.duration && t != open;
+        Float dbg = debugProgress;
+        if (dbg != null && open >= 0) {
+            t = (float) c.motion.ease(dbg);
+            animating = true;
+        }
         if (open >= 0 && AnimatedDoorsCompat.LOADED) {
             // AnimatedDoors installed and swinging this block: follow it (its duration, easing, linked
             // double doors) and drop Unfurl's own swing for this change
@@ -122,10 +137,21 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                 animating = ad != open;
             }
         }
+        if (d.animated() && open >= 0 && c.motion.smooth() && animating) {
+            PieceBlock pb = (PieceBlock) st.getBlock();
+            BlockState anchorClosed = withOpen(pb.pieceCells(st).get(0).state(), false);
+            MotionRig rig = rig(d, anchorClosed);
+            if (rig != null) {
+                if (!pb.isAnchor(st)) return; // the anchor draws the whole piece while it moves
+                state.placed = rig.pose(t, view, be.getBlockPos());
+                return;
+            }
+            // still computing: show the drawn frames meanwhile
+        }
         if (d.animated() && open >= 0) {
             // drawn animation: show the frame for this point of the opening (the last frame is the open look)
             BlockState closedState = withOpen(st, false);
-            int f = Math.round((animating ? t : open) * d.openFrame());
+            int f = Math.round(Math.max(0, Math.min(1, animating ? t : open)) * d.openFrame());
             state.mesh = c.frames.computeIfAbsent(new FrameKey(closedState, f),
                     k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos(),
                             otherHalf(k.closed(), o -> frameGrid(d, o, k.frame()))));
@@ -158,6 +184,15 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             ChysalisRender.submit(state.mesh, pose, collector, state.lightCoords);
             return;
         }
+        if (state.placed != null) {
+            for (MotionRig.Placed p : state.placed) {
+                pose.pushPose();
+                pose.mulPose(p.transform());
+                ChysalisRender.submit(p.mesh(), pose, collector, state.lightCoords);
+                pose.popPose();
+            }
+            return;
+        }
         Swing s = state.swing;
         if (s == null || state.closed == null) return;
         float t = state.t;
@@ -183,6 +218,22 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     // ------------------------------------------------------------------ swing maths
 
+    record RigKey(Design design, BlockState anchorClosed) {}
+
+    /** Smooth motion rigs, shared by all blocks of a piece (render thread only; small LRU). */
+    private static final Map<RigKey, java.util.concurrent.CompletableFuture<MotionRig>> RIGS =
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<RigKey, java.util.concurrent.CompletableFuture<MotionRig>> e) {
+                    return size() > 64;
+                }
+            };
+
+    /** The rig if it is ready (starts computing it otherwise). */
+    static MotionRig rig(Design d, BlockState anchorClosed) {
+        return RIGS.computeIfAbsent(new RigKey(d, anchorClosed), k -> MotionRig.build(k.design(), k.anchorClosed())).getNow(null);
+    }
+
     /** 0 closed, 1 open, -1 for pieces without an open state (beds). */
     static float openOf(BlockState st) {
         var p = st.getBlock() instanceof PieceBlock pb ? pb.activeProperty() : null;
@@ -201,7 +252,7 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     private static float current(Cache c, long now) {
         if (c.start == 0) return c.to;
         float p = Math.min(1f, (now - c.start) / (float) c.duration);
-        float e = c.linear ? p : p * p * (3 - 2 * p); // ease in-out for swings
+        float e = (float) c.motion.ease(p); // the design's easing (may overshoot: back, elastic)
         return c.from + (c.to - c.from) * e;
     }
 

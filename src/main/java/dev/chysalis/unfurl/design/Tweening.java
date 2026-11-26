@@ -25,6 +25,12 @@ public final class Tweening {
         return out;
     }
 
+    /** The tween plan from key frame a to key frame b over all cells of the piece (canonical space). */
+    public static Tween.Plan plan(PieceKind kind, List<VoxelGrid<BlockState>> a, List<VoxelGrid<BlockState>> b) {
+        List<BlockState> mats = new ArrayList<>();
+        return Tween.plan(join(kind, a, mats), join(kind, b, mats));
+    }
+
     private static int zOff(PieceKind kind, int k) {
         return 16 * (kind.depth - 1 - k);
     }

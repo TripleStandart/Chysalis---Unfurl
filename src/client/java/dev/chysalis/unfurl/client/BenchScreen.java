@@ -28,6 +28,10 @@ public class BenchScreen extends Screen {
     private final BlockPos pos;
     private PieceKind shownMode;
     private boolean shownFrame;
+    private dev.chysalis.unfurl.design.Motion shownMotion;
+    /** Height of the motion block (label + buttons) above the bottom buttons. */
+    private static final int MOTION_H = 38;
+    private int motionY;
     private int left, top;
 
     public BenchScreen(BlockPos pos) {
@@ -53,7 +57,8 @@ public class BenchScreen extends Screen {
         }
         shownMode = be.mode();
         shownFrame = be.showFrame();
-        H = Math.min(height - 8, contentHeight(be.mode()) + 82 + KIND_EXTRA);
+        shownMotion = be.motion();
+        H = Math.min(height - 8, contentHeight(be.mode()) + 82 + KIND_EXTRA + MOTION_H);
         left = (width - W) / 2;
         top = Math.max(4, (height - H) / 2);
         int bw = (W - 16 - 4 * (KIND_COLS - 1)) / KIND_COLS;
@@ -65,6 +70,7 @@ public class BenchScreen extends Screen {
             b.active = k != shownMode;
             addRenderableWidget(b);
         }
+        motionButtons(shownMotion);
         int y = top + H - 28;
         addRenderableWidget(Button.builder(Component.translatable(shownFrame ? "unfurl.bench.frame_on" : "unfurl.bench.frame_off"),
                 b -> send(BenchPayload.TOGGLE_FRAME, 0)).bounds(left + 8, y, 80, 20).build());
@@ -72,6 +78,47 @@ public class BenchScreen extends Screen {
                 b -> send(BenchPayload.CRAFT, 0)).bounds(left + 92, y, 92, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("unfurl.bench.close"), b -> onClose())
                 .bounds(left + 188, y, W - 196, 20).build());
+    }
+
+    private static Component onOff(String key, boolean on) {
+        return Component.translatable(key, Component.translatable(on ? "unfurl.motion.on" : "unfurl.motion.off"));
+    }
+
+    /** Motion row: style, easing type (with arrows), ease in / out, duration. */
+    private void motionButtons(dev.chysalis.unfurl.design.Motion m) {
+        motionY = top + H - 28 - MOTION_H;
+        int y = motionY + 12, x = left + 8;
+        addRenderableWidget(Button.builder(Component.translatable(m.smooth() ? "unfurl.motion.smooth" : "unfurl.motion.frames"),
+                b -> setMotion(new dev.chysalis.unfurl.design.Motion(!m.smooth(), m.easing(), m.easeIn(), m.easeOut(), m.durationMs())))
+                .bounds(x, y, 48, 20).build());
+        x += 50;
+        addRenderableWidget(Button.builder(Component.literal("<"), b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), dev.chysalis.unfurl.design.Easing.byOrdinal(m.easing().ordinal() - 1), m.easeIn(), m.easeOut(), m.durationMs())))
+                .bounds(x, y, 12, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("unfurl.easing." + m.easing().id()), b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), dev.chysalis.unfurl.design.Easing.byOrdinal(m.easing().ordinal() + 1), m.easeIn(), m.easeOut(), m.durationMs())))
+                .bounds(x + 12, y, 48, 20).build());
+        addRenderableWidget(Button.builder(Component.literal(">"), b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), dev.chysalis.unfurl.design.Easing.byOrdinal(m.easing().ordinal() + 1), m.easeIn(), m.easeOut(), m.durationMs())))
+                .bounds(x + 60, y, 12, 20).build());
+        x += 74;
+        addRenderableWidget(Button.builder(onOff("unfurl.motion.in", m.easeIn()), b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), m.easing(), !m.easeIn(), m.easeOut(), m.durationMs()))).bounds(x, y, 36, 20).build());
+        x += 38;
+        addRenderableWidget(Button.builder(onOff("unfurl.motion.out", m.easeOut()), b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), m.easing(), m.easeIn(), !m.easeOut(), m.durationMs()))).bounds(x, y, 36, 20).build());
+        x += 38;
+        int di = m.durationIndex();
+        int next = (di + 1) % dev.chysalis.unfurl.design.Motion.DURATIONS.length;
+        Component time = m.durationMs() == 0 ? Component.translatable("unfurl.motion.auto")
+                : Component.literal(m.durationMs() >= 1000 ? (m.durationMs() / 1000.0) + "s" : m.durationMs() + "ms");
+        addRenderableWidget(Button.builder(time, b -> setMotion(new dev.chysalis.unfurl.design.Motion(
+                m.smooth(), m.easing(), m.easeIn(), m.easeOut(), dev.chysalis.unfurl.design.Motion.DURATIONS[next])))
+                .bounds(x, y, left + W - 8 - x, 20).build());
+    }
+
+    private void setMotion(dev.chysalis.unfurl.design.Motion m) {
+        send(BenchPayload.SET_MOTION, m.pack());
     }
 
     private void send(int op, int arg) {
@@ -87,7 +134,7 @@ public class BenchScreen extends Screen {
             onClose();
             return;
         }
-        if (be.mode() != shownMode || be.showFrame() != shownFrame) rebuildWidgets();
+        if (be.mode() != shownMode || be.showFrame() != shownFrame || !be.motion().equals(shownMotion)) rebuildWidgets();
     }
 
     @Override
@@ -129,9 +176,19 @@ public class BenchScreen extends Screen {
                 y += 11;
             }
         }
+        // motion: label and a plot of the easing curve (overshoot shows above / below the box)
+        dev.chysalis.unfurl.design.Motion m = be.motion();
+        UiDraw.text(g, font, Component.translatable("unfurl.motion.label").getString(), left + 8, motionY + 1, 0xFFDDDDDD);
+        int px = left + W - 8 - 60, py = motionY - 3, pw = 60, ph = 13;
+        UiDraw.frame(g, px, py, pw, ph, 0xFF404040);
+        for (int i = 0; i < pw; i++) {
+            double e = m.ease(i / (double) (pw - 1));
+            int yy = py + ph - 1 - (int) Math.round(e * (ph - 1));
+            UiDraw.fill(g, px + i, yy, px + i + 1, yy + 1, 0xFF60D0FF);
+        }
         y += 4;
         for (String line : UiDraw.wrap(font, howto(), W - 16)) {
-            if (y > top + H - 36) break;
+            if (y > motionY - 10) break;
             UiDraw.text(g, font, line, left + 8, y, 0xFF888888);
             y += 10;
         }

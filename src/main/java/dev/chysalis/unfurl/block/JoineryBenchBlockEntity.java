@@ -32,6 +32,8 @@ public class JoineryBenchBlockEntity extends BlockEntity {
     private PieceKind mode = PieceKind.DOOR;
     private boolean showFrame = true;
     private int states = 2, between = 0, frame = 0;
+    /** How crafted pieces move (smooth / frames, easing, duration). Synced: the screen shows it. */
+    private dev.chysalis.unfurl.design.Motion motion = dev.chysalis.unfurl.design.Motion.DEFAULT;
     /** Frames not in the world right now: frame index -> canonical cells (server). */
     private final java.util.Map<Integer, java.util.List<dev.chysalis.voxel.VoxelGrid<BlockState>>> stored = new java.util.TreeMap<>();
 
@@ -115,6 +117,15 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         changed();
     }
 
+    public dev.chysalis.unfurl.design.Motion motion() {
+        return motion;
+    }
+
+    public void setMotion(dev.chysalis.unfurl.design.Motion m) {
+        this.motion = m;
+        changed();
+    }
+
     public void setShowFrame(boolean show) {
         this.showFrame = show;
         changed();
@@ -148,6 +159,7 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         output.putInt("anim_states", states);
         output.putInt("anim_between", between);
         output.putInt("anim_frame", frame);
+        output.store("motion", dev.chysalis.unfurl.design.Motion.CODEC, motion);
         if (!stored.isEmpty()) output.store("anim_frames", FRAMES, stored);
         java.util.List<PoolEntry> pl = new java.util.ArrayList<>();
         pool.forEach((m, n) -> pl.add(new PoolEntry(m, n)));
@@ -163,6 +175,7 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         states = Math.max(2, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_STATES, input.getIntOr("anim_states", 2)));
         between = Math.max(0, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_BETWEEN, input.getIntOr("anim_between", 0)));
         frame = Math.max(0, Math.min(frameCount() - 1, input.getIntOr("anim_frame", 0)));
+        motion = input.read("motion", dev.chysalis.unfurl.design.Motion.CODEC).orElse(dev.chysalis.unfurl.design.Motion.DEFAULT);
         stored.clear();
         input.read("anim_frames", FRAMES).ifPresent(stored::putAll);
         pool.clear();
