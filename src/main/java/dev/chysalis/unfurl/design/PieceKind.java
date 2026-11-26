@@ -12,7 +12,9 @@ public enum PieceKind {
     BUTTON(1, 1, 1),
     LEVER(1, 1, 1),
     PRESSURE_PLATE(1, 1, 1),
-    LADDER(1, 1, 1);
+    LADDER(1, 1, 1),
+    WINDOW(2, 1, 1),
+    SLIDING_DOOR(2, 2, 1);
 
     public final int width, height, depth;
 
@@ -20,6 +22,11 @@ public enum PieceKind {
         this.width = width;
         this.height = height;
         this.depth = depth;
+    }
+
+    /** Sliding pieces: the left half slides over (behind) the right half when opened. */
+    public boolean sliding() {
+        return this == WINDOW || this == SLIDING_DOOR;
     }
 
     public int cells() {

@@ -68,6 +68,7 @@ public final class SmokeTest {
         level.getChunk(0, 0);
         BlockPos base = new BlockPos(2, 200, 2);
         motion(level);
+        panels(level, base.offset(12, 0, 0));
         door(level, base);
         trapdoor(level, base.offset(4, 0, 0));
         bed(level, base.offset(8, 0, 0));
@@ -216,6 +217,46 @@ public final class SmokeTest {
             if (r.angle() == 0 && Math.abs(r.slide()[1] - 2) < 1e-6 && Math.abs(r.slide()[2] + 8) < 1e-6) slides = true;
         }
         check(hp.fullyRigid() && slides, "motion: hatch leaf slides back and up");
+    }
+
+    /** Window (2 x 1) and sliding door (2 x 2): placing, opening together, breaking together, sliding motion. */
+    private void panels(ServerLevel level, BlockPos pos) {
+        var W = UnfurlBlocks.WINDOW;
+        BlockState st = W.defaultBlockState().setValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.FACING, Direction.NORTH);
+        level.setBlock(pos, st, Block.UPDATE_ALL);
+        W.setPlacedBy(level, pos, st, null, Pieces.stackOf(SampleDesigns.window()));
+        BlockState right = level.getBlockState(pos.east()); // facing north: the player's right is east
+        check(right.is(W) && right.getValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.PART) == 1, "window: right half placed");
+        check(level.getBlockEntity(pos.east()) instanceof PieceBlockEntity be && be.design() != null, "window: right half has design");
+        check(!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty(), "window: closed left sash is solid");
+        level.setBlock(pos, level.getBlockState(pos).setValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.OPEN, true), Block.UPDATE_ALL);
+        check(level.getBlockState(pos.east()).getValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.OPEN), "window: right half opens along");
+        check(level.getBlockState(pos).getCollisionShape(level, pos).isEmpty(), "window: open, the left half is free");
+        AABB r = bounds(level.getBlockState(pos.east()).getCollisionShape(level, pos.east()));
+        check(r.maxZ - r.minZ > 0.2, "window: open, both sashes in the right half " + r);
+        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        check(level.getBlockState(pos.east()).isAir(), "window: breaking one half breaks the other");
+
+        BlockPos d = pos.offset(0, 0, 3);
+        var S = UnfurlBlocks.SLIDING_DOOR;
+        BlockState ds = S.defaultBlockState().setValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.FACING, Direction.NORTH);
+        level.setBlock(d, ds, Block.UPDATE_ALL);
+        S.setPlacedBy(level, d, ds, null, Pieces.stackOf(SampleDesigns.slidingDoor()));
+        boolean all = true;
+        BlockPos[] cells = {d, d.east(), d.above(), d.above().east()};
+        for (int n = 0; n < 4; n++) {
+            BlockState c = level.getBlockState(cells[n]);
+            all &= c.is(S) && c.getValue(dev.chysalis.unfurl.block.ChiseledPanelBlock.PART) == n;
+        }
+        check(all, "sliding door: four parts in place");
+        Design sd = SampleDesigns.slidingDoor();
+        var plan = dev.chysalis.unfurl.design.Tweening.plan(sd.kind(), sd.animation().frames().get(0), sd.animation().frames().get(1));
+        boolean slides = plan.fullyRigid();
+        boolean leaf = false;
+        for (var rg : plan.rigid()) {
+            if (rg.angle() == 0 && Math.abs(rg.slide()[0] - 16) < 1e-6 && Math.abs(rg.slide()[2] + 4) < 1e-6) leaf = true;
+        }
+        check(slides && leaf, "sliding door: the left leaf slides one block right and back as one body");
     }
 
     /** An animation is worth, per material, the most any frame uses (copies are free). */
