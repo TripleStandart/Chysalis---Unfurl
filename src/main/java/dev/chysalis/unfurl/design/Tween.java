@@ -34,9 +34,14 @@ public final class Tween {
 
     /** n in-between frames from a to b (exclusive of both). */
     public static List<int[]> between(Volume a, Volume b, int n) {
+        return between(a, b, n, false);
+    }
+
+    /** As {@link #between(Volume, Volume, int)}; splitCells: see {@link #plan(Volume, Volume, boolean)}. */
+    public static List<int[]> between(Volume a, Volume b, int n, boolean splitCells) {
         List<int[]> out = new ArrayList<>();
         if (n <= 0) return out;
-        Plan plan = plan(a, b);
+        Plan plan = plan(a, b, splitCells);
         for (int k = 1; k <= n; k++) out.add(plan.frame(k / (double) (n + 1), true));
         return out;
     }
@@ -113,7 +118,15 @@ public final class Tween {
 
     /** Matches the parts of A and B and prepares the blend of the rest. */
     public static Plan plan(Volume a, Volume b) {
-        List<Part> pa = parts(a), pb = parts(b);
+        return plan(a, b, false);
+    }
+
+    /**
+     * splitCells: parts end at block borders (every 16 voxels), for pieces whose blocks move apart
+     * (the halves of a sliding window are separate bodies even when they touch and share a material).
+     */
+    public static Plan plan(Volume a, Volume b, boolean splitCells) {
+        List<Part> pa = parts(a, splitCells), pb = parts(b, splitCells);
         boolean[] usedB = new boolean[pb.size()];
         List<Part> rigidA = new ArrayList<>();
         List<Move> moves = new ArrayList<>();
@@ -122,7 +135,27 @@ public final class Tween {
         Integer[] bySize = new Integer[pa.size()];
         for (int i = 0; i < bySize.length; i++) bySize[i] = i;
         Arrays.sort(bySize, (x, y) -> pa.get(y).cells().length - pa.get(x).cells().length);
+        // first what stays where it is: a still part is not explained by some other move that happens to fit
+        // (symmetric designs), and a moving part can't take its place
+        int size = a.v().length;
+        boolean[] claimed = new boolean[size];
+        double[] still = {1, 0, 0, 0, 1, 0, 0, 0, 1}, zero = {0, 0, 0};
         for (int ia : bySize) {
+            Part p = pa.get(ia);
+            int hits = 0;
+            for (int c : p.cells()) if (b.v()[c] == p.material()) hits++;
+            if (hits < p.cells().length * CONTAIN) continue;
+            matchedA[ia] = true;
+            rigidA.add(p);
+            moves.add(new Move(still, zero, hits / (double) p.cells().length));
+            for (int c : p.cells()) if (b.v()[c] == p.material()) claimed[c] = true;
+        }
+        int[] partOf = new int[size];
+        java.util.Arrays.fill(partOf, -1);
+        for (int j = 0; j < pb.size(); j++) for (int c : pb.get(j).cells()) partOf[c] = j;
+        for (int c = 0; c < size; c++) if (claimed[c] && partOf[c] >= 0) usedB[partOf[c]] = true;
+        for (int ia : bySize) {
+            if (matchedA[ia]) continue;
             Part p = pa.get(ia);
             Move best = null;
             int bestJ = -1;
@@ -158,16 +191,31 @@ public final class Tween {
             }
             if (best != null && best.score() >= MATCH) {
                 usedB[bestJ] = true;
+                for (int c : pb.get(bestJ).cells()) claimed[c] = true;
                 matchedA[ia] = true;
                 rigidA.add(p);
                 moves.add(best);
             }
         }
+        // containment: a part of A may be a piece of a bigger part of B (parts that meet in B merge, e.g. a
+        // sash sliding against the other one): place it by aligning bounding box corners, claim what it covers
+        for (int ia : bySize) {
+            if (matchedA[ia]) continue;
+            Part p = pa.get(ia);
+            Move m = containedMove(a, p, b, pb, usedB, claimed);
+            if (m == null) continue;
+            matchedA[ia] = true;
+            rigidA.add(p);
+            moves.add(m);
+            for (int c : p.cells()) {
+                int t = mapped(a, b, c, m.r(), m.t());
+                if (t >= 0) claimed[t] = true;
+            }
+        }
         // residual voxels per material: blended
-        int size = a.v().length;
         int[] resA = new int[size], resB = new int[size];
         for (int i = 0; i < pa.size(); i++) if (!matchedA[i]) for (int c : pa.get(i).cells()) resA[c] = pa.get(i).material();
-        for (int j = 0; j < pb.size(); j++) if (!usedB[j]) for (int c : pb.get(j).cells()) resB[c] = pb.get(j).material();
+        for (int j = 0; j < pb.size(); j++) if (!usedB[j]) for (int c : pb.get(j).cells()) if (!claimed[c]) resB[c] = pb.get(j).material();
         int maxMat = 0;
         for (int m : a.v()) maxMat = Math.max(maxMat, m);
         for (int m : b.v()) maxMat = Math.max(maxMat, m);
@@ -234,9 +282,85 @@ public final class Tween {
         return out;
     }
 
+    /** Minimum share of a part that must land on unclaimed bits of its material for a containment match. */
+    static final double CONTAIN = 0.9;
+
+    /** Index in b where voxel c of a goes under (r, t), or -1 outside. */
+    static int mapped(Volume a, Volume b, int c, double[] r, double[] t) {
+        double x = c % a.w() + 0.5, y = (c / a.w()) % a.h() + 0.5, z = c / (a.w() * a.h()) + 0.5;
+        int nx = (int) Math.floor(r[0] * x + r[1] * y + r[2] * z + t[0]);
+        int ny = (int) Math.floor(r[3] * x + r[4] * y + r[5] * z + t[1]);
+        int nz = (int) Math.floor(r[6] * x + r[7] * y + r[8] * z + t[2]);
+        return b.inside(nx, ny, nz) ? b.idx(nx, ny, nz) : -1;
+    }
+
+    /**
+     * Best move putting part p (nearly) entirely onto unclaimed voxels of one B part of its material, with
+     * the moved bounding box sharing a corner with that part's box. Ties: the smaller turn, then the
+     * shorter slide. Null if nothing covers at least {@link #CONTAIN} of p.
+     */
+    static Move containedMove(Volume a, Part p, Volume b, List<Part> pb, boolean[] usedB, boolean[] claimed) {
+        int[] box = bbox(a, p.cells());
+        Move best = null;
+        double bestLen = Double.MAX_VALUE;
+        for (int j = 0; j < pb.size(); j++) {
+            Part q = pb.get(j);
+            if (q.material() != p.material() || q.cells().length < p.cells().length * 0.9) continue; // claimed voxels decide
+            int[] qb = bbox(b, q.cells());
+            java.util.Set<Integer> qs = new java.util.HashSet<>();
+            for (int c : q.cells()) if (!claimed[c]) qs.add(c);
+            if (qs.size() < p.cells().length * CONTAIN) continue;
+            for (double[] r : ROTATIONS) {
+                // rotated box of p (voxel-centre coordinates of its extreme voxels)
+                double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE}, hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+                for (int cx = 0; cx < 2; cx++) for (int cy = 0; cy < 2; cy++) for (int cz = 0; cz < 2; cz++) {
+                    double x = (cx == 0 ? box[0] : box[3]) + 0.5, y = (cy == 0 ? box[1] : box[4]) + 0.5, z = (cz == 0 ? box[2] : box[5]) + 0.5;
+                    double[] v = {r[0] * x + r[1] * y + r[2] * z, r[3] * x + r[4] * y + r[5] * z, r[6] * x + r[7] * y + r[8] * z};
+                    for (int k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+                }
+                for (int corner = 0; corner < 8; corner++) {
+                    double[] t = new double[3];
+                    for (int k = 0; k < 3; k++) {
+                        boolean high = ((corner >> k) & 1) != 0;
+                        t[k] = high ? (qb[3 + k] + 0.5) - hi[k] : (qb[k] + 0.5) - lo[k];
+                    }
+                    int hits = 0;
+                    java.util.Set<Integer> seen = new java.util.HashSet<>();
+                    for (int c : p.cells()) {
+                        int m = mapped(a, b, c, r, t);
+                        if (m >= 0 && qs.contains(m) && seen.add(m)) hits++;
+                    }
+                    double score = hits / (double) p.cells().length;
+                    if (score < CONTAIN) continue;
+                    double len = Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]) + (trace(r) < 2.999 ? 1000 : 0);
+                    if (best == null || score > best.score() + 1e-9 || (Math.abs(score - best.score()) < 1e-9 && len < bestLen)) {
+                        best = new Move(r, t, score);
+                        bestLen = len;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** {x0, y0, z0, x1, y1, z1} of voxel indices. */
+    static int[] bbox(Volume v, int[] cells) {
+        int[] o = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int c : cells) {
+            int x = c % v.w(), y = (c / v.w()) % v.h(), z = c / (v.w() * v.h());
+            o[0] = Math.min(o[0], x); o[1] = Math.min(o[1], y); o[2] = Math.min(o[2], z);
+            o[3] = Math.max(o[3], x); o[4] = Math.max(o[4], y); o[5] = Math.max(o[5], z);
+        }
+        return o;
+    }
+
     // ------------------------------------------------------------------ parts
 
     static List<Part> parts(Volume vol) {
+        return parts(vol, false);
+    }
+
+    static List<Part> parts(Volume vol, boolean splitCells) {
         int[] v = vol.v();
         boolean[] seen = new boolean[v.length];
         List<Part> out = new ArrayList<>();
@@ -260,6 +384,7 @@ public final class Tween {
                 int[][] nb = {{x + 1, y, z}, {x - 1, y, z}, {x, y + 1, z}, {x, y - 1, z}, {x, y, z + 1}, {x, y, z - 1}};
                 for (int[] p : nb) {
                     if (!vol.inside(p[0], p[1], p[2])) continue;
+                    if (splitCells && ((p[0] >> 4) != (x >> 4) || (p[1] >> 4) != (y >> 4) || (p[2] >> 4) != (z >> 4))) continue;
                     int i = vol.idx(p[0], p[1], p[2]);
                     if (!seen[i] && v[i] == m) {
                         seen[i] = true;

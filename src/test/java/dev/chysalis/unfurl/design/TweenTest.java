@@ -137,4 +137,20 @@ class TweenTest {
         landsOn(a, leaf, 1, b, 1);
         landsOn(a, handle, 1, b, 2);
     }
+
+    @Test
+    void touchingSashesSlideApart() {
+        Tween.Volume a = vol(32, 16, 16), b = vol(32, 16, 16);
+        box(a, 1, 0, 0, 7, 32, 16, 9);   // two sashes of one material, touching at the block border
+        box(b, 1, 16, 0, 5, 32, 16, 9);  // open: the left one behind the right one, touching it
+        Tween.Plan p = Tween.plan(a, b, true);
+        assertTrue(p.fullyRigid());
+        assertEquals(2, p.rigid().size());
+        boolean slid = false, still = false;
+        for (Tween.Rigid r : p.rigid()) {
+            if (Math.abs(r.slide()[0] - 16) < 1e-6 && Math.abs(r.slide()[2] + 2) < 1e-6) slid = true;
+            if (Math.abs(r.slide()[0]) < 1e-6 && Math.abs(r.slide()[2]) < 1e-6) still = true;
+        }
+        assertTrue(slid && still);
+    }
 }
