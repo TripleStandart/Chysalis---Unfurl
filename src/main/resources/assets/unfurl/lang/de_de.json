@@ -91,5 +91,19 @@
   "unfurl.easing.back": "Zurück",
   "unfurl.easing.elastic": "Elastisch",
   "unfurl.easing.bounce": "Federnd",
-  "item.unfurl.design.motion": "Bewegung: %s, %s"
+  "item.unfurl.design.motion": "Bewegung: %s, %s",
+  "block.unfurl.chiseled_window": "Gemeißeltes Fenster",
+  "block.unfurl.chiseled_sliding_door": "Gemeißelte Schiebetür",
+  "item.unfurl.chiseled_window.named": "Gemeißeltes Fenster (%s)",
+  "item.unfurl.chiseled_sliding_door.named": "Gemeißelte Schiebetür (%s)",
+  "unfurl.kind.window": "Fenster",
+  "unfurl.kind.sliding_door": "Schiebetür",
+  "unfurl.cell.window.0": "Linke Hälfte",
+  "unfurl.cell.window.1": "Rechte Hälfte",
+  "unfurl.cell.sliding_door.0": "Unten links",
+  "unfurl.cell.sliding_door.1": "Unten rechts",
+  "unfurl.cell.sliding_door.2": "Oben links",
+  "unfurl.cell.sliding_door.3": "Oben rechts",
+  "unfurl.hint.window": "Zwei Blöcke breit, zu dir gewandt. Geöffnet gleitet die linke Hälfte hinter die rechte (oder den offenen Zustand als zweiten Zustand bauen).",
+  "unfurl.hint.sliding_door": "Zwei breit, zwei hoch, zu dir gewandt. Geöffnet gleitet der linke Flügel hinter den rechten (oder den offenen Zustand als zweiten Zustand bauen)."
 }

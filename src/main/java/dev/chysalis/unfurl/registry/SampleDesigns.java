@@ -14,7 +14,7 @@ public final class SampleDesigns {
     private SampleDesigns() {}
 
     public static List<Design> all() {
-        return List.of(door(), animatedDoor(), trapdoor(), slidingHatch(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
+        return List.of(door(), animatedDoor(), trapdoor(), slidingHatch(), window(), slidingDoor(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
     }
 
     /** Spruce posts, two oak rails and a middle stile (standing, facing the builder). */
@@ -104,6 +104,34 @@ public final class SampleDesigns {
         fill(open, oak, 0, 2, 0, 16, 4, 8);
         return new Design(PieceKind.TRAPDOOR, List.of(closed), new Design.Animation(2, 0, List.of(List.of(closed), List.of(open))),
                 new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.CUBIC, true, true, 600));
+    }
+
+    /** Two spruce-framed glass sashes; opened, the left one slides behind the right one. */
+    public static Design window() {
+        BlockState spruce = Blocks.SPRUCE_PLANKS.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        List<VoxelGrid<BlockState>> cells = new java.util.ArrayList<>();
+        for (int n = 0; n < 2; n++) {
+            VoxelGrid<BlockState> g = VoxelGrid.empty();
+            fill(g, spruce, 0, 0, 7, 16, 16, 9);
+            fill(g, glass, 2, 2, 7, 14, 14, 9);
+            cells.add(g);
+        }
+        return dev.chysalis.unfurl.design.Sliding.withDerivedOpen(new Design(PieceKind.WINDOW, cells, null,
+                new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.QUAD, true, true, 700)));
+    }
+
+    /** Two dark oak leaves with windows above; opened, the left leaf slides behind the right one. */
+    public static Design slidingDoor() {
+        BlockState wood = Blocks.DARK_OAK_PLANKS.defaultBlockState(), glass = Blocks.GLASS.defaultBlockState();
+        VoxelGrid<BlockState>[] c = new VoxelGrid[4];
+        for (int n = 0; n < 4; n++) {
+            c[n] = VoxelGrid.empty();
+            fill(c[n], wood, 0, 0, 7, 16, 16, 10);
+        }
+        for (int i = 0; i < 2; i++) fill(c[2 + i], glass, 3, 3, 7, 13, 13, 10);
+        fill(c[0], Blocks.IRON_BLOCK.defaultBlockState(), 13, 14, 10, 15, 16, 11); // a recessed pull on the front
+        return dev.chysalis.unfurl.design.Sliding.withDerivedOpen(new Design(PieceKind.SLIDING_DOOR, List.of(c), null,
+                new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.SINE, true, true, 900)));
     }
 
     /** Spruce slab with a birch cross. */

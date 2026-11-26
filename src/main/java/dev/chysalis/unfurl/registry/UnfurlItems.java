@@ -30,6 +30,10 @@ public final class UnfurlItems {
             p -> new DesignBlockItem(UnfurlBlocks.PRESSURE_PLATE, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
     public static final DesignBlockItem LADDER = register("chiseled_ladder",
             p -> new DesignBlockItem(UnfurlBlocks.LADDER, p), new Item.Properties().stacksTo(64).useBlockDescriptionPrefix());
+    public static final DesignBlockItem WINDOW = register("chiseled_window",
+            p -> new DesignBlockItem(UnfurlBlocks.WINDOW, p), new Item.Properties().stacksTo(16).useBlockDescriptionPrefix());
+    public static final DesignBlockItem SLIDING_DOOR = register("chiseled_sliding_door",
+            p -> new DesignBlockItem(UnfurlBlocks.SLIDING_DOOR, p), new Item.Properties().stacksTo(16).useBlockDescriptionPrefix());
     public static final BlockItem BENCH = register("joinery_bench",
             p -> new BlockItem(UnfurlBlocks.BENCH, p), new Item.Properties().useBlockDescriptionPrefix());
 
@@ -45,6 +49,8 @@ public final class UnfurlItems {
             case LEVER -> LEVER;
             case PRESSURE_PLATE -> PRESSURE_PLATE;
             case LADDER -> LADDER;
+            case WINDOW -> WINDOW;
+            case SLIDING_DOOR -> SLIDING_DOOR;
         };
     }
 

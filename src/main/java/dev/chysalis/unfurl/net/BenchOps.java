@@ -444,7 +444,7 @@ public final class BenchOps {
             return;
         }
         for (BlockPos wp : cap.used()) level.setBlock(wp, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-        ItemStack out = Pieces.stackOf(cap.design().withMotion(bench.motion()));
+        ItemStack out = Pieces.stackOf(dev.chysalis.unfurl.design.Sliding.withDerivedOpen(cap.design().withMotion(bench.motion())));
         if (!player.getInventory().add(out)) dropAt(player, out);
         level.playSound(null, benchPos, SoundType.WOOD.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 0.8f);
         actionBar(player, Component.translatable("unfurl.msg.crafted", out.getHoverName()));

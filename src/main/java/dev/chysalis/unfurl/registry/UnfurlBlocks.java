@@ -39,6 +39,11 @@ public final class UnfurlBlocks {
             piece().noCollision().forceSolidOff().strength(0.5f).pushReaction(PushReaction.POPPED));
     public static final ChiseledLadderBlock LADDER = register("chiseled_ladder", ChiseledLadderBlock::new,
             piece().strength(0.4f).pushReaction(PushReaction.POPPED));
+    public static final dev.chysalis.unfurl.block.ChiseledPanelBlock WINDOW = register("chiseled_window",
+            p -> new dev.chysalis.unfurl.block.ChiseledPanelBlock(p, dev.chysalis.unfurl.design.PieceKind.WINDOW), piece());
+    public static final dev.chysalis.unfurl.block.ChiseledPanelBlock SLIDING_DOOR = register("chiseled_sliding_door",
+            p -> new dev.chysalis.unfurl.block.ChiseledPanelBlock(p, dev.chysalis.unfurl.design.PieceKind.SLIDING_DOOR),
+            piece().pushReaction(PushReaction.POPPED));
 
     public static final JoineryBenchBlock BENCH = register("joinery_bench", JoineryBenchBlock::new,
             BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD));
@@ -46,7 +51,7 @@ public final class UnfurlBlocks {
     public static final BlockEntityType<PieceBlockEntity> PIECE_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("piece"),
             FabricBlockEntityTypeBuilder.create(PieceBlockEntity::new, DOOR, TRAPDOOR, BED,
-                    FENCE_GATE, BUTTON, LEVER, PRESSURE_PLATE, LADDER).build());
+                    FENCE_GATE, BUTTON, LEVER, PRESSURE_PLATE, LADDER, WINDOW, SLIDING_DOOR).build());
 
     public static final BlockEntityType<JoineryBenchBlockEntity> BENCH_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("joinery_bench"),

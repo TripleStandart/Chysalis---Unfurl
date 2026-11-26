@@ -91,5 +91,19 @@
   "unfurl.easing.back": "Back",
   "unfurl.easing.elastic": "Elastic",
   "unfurl.easing.bounce": "Bounce",
-  "item.unfurl.design.motion": "Moves: %s, %s"
+  "item.unfurl.design.motion": "Moves: %s, %s",
+  "block.unfurl.chiseled_window": "Chiseled Window",
+  "block.unfurl.chiseled_sliding_door": "Chiseled Sliding Door",
+  "item.unfurl.chiseled_window.named": "Chiseled Window (%s)",
+  "item.unfurl.chiseled_sliding_door.named": "Chiseled Sliding Door (%s)",
+  "unfurl.kind.window": "Window",
+  "unfurl.kind.sliding_door": "Slider",
+  "unfurl.cell.window.0": "Left half",
+  "unfurl.cell.window.1": "Right half",
+  "unfurl.cell.sliding_door.0": "Lower left",
+  "unfurl.cell.sliding_door.1": "Lower right",
+  "unfurl.cell.sliding_door.2": "Upper left",
+  "unfurl.cell.sliding_door.3": "Upper right",
+  "unfurl.hint.window": "Two blocks wide, facing you. Opened, the left half slides behind the right one (or build the open look as a second state).",
+  "unfurl.hint.sliding_door": "Two wide, two high, facing you. Opened, the left leaf slides behind the right one (or build the open look as a second state)."
 }

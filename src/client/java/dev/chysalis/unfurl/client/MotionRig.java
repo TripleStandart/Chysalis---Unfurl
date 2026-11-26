@@ -97,7 +97,7 @@ final class MotionRig {
             keys.add(v);
         }
         for (int s = 0; s + 1 < keys.size(); s++) {
-            Segment seg = new Segment(Tween.plan(keys.get(s), keys.get(s + 1)));
+            Segment seg = new Segment(Tween.plan(keys.get(s), keys.get(s + 1), d.kind().sliding()));
             for (Tween.Rigid r : seg.plan.rigid()) seg.parts.add(rig.chunks(keys.get(s), r.cells(), r.material()));
             rig.segments.add(seg);
         }

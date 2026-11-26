@@ -21,14 +21,14 @@ public final class Tweening {
         List<BlockState> mats = new ArrayList<>();
         Tween.Volume va = join(kind, a, mats), vb = join(kind, b, mats);
         List<List<VoxelGrid<BlockState>>> out = new ArrayList<>();
-        for (int[] f : Tween.between(va, vb, n)) out.add(split(kind, new Tween.Volume(va.w(), va.h(), va.d(), f), mats));
+        for (int[] f : Tween.between(va, vb, n, kind.sliding())) out.add(split(kind, new Tween.Volume(va.w(), va.h(), va.d(), f), mats));
         return out;
     }
 
     /** The tween plan from key frame a to key frame b over all cells of the piece (canonical space). */
     public static Tween.Plan plan(PieceKind kind, List<VoxelGrid<BlockState>> a, List<VoxelGrid<BlockState>> b) {
         List<BlockState> mats = new ArrayList<>();
-        return Tween.plan(join(kind, a, mats), join(kind, b, mats));
+        return Tween.plan(join(kind, a, mats), join(kind, b, mats), kind.sliding());
     }
 
     private static int zOff(PieceKind kind, int k) {

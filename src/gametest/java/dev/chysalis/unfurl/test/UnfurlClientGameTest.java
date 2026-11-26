@@ -87,7 +87,7 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             server.runCommand("tp @a 15.5 101.2 0.0 0 30");
             ctx.waitTicks(60);
             ctx.takeScreenshot("unfurl_9_motion_closed");
-            for (float f : new float[]{0.25f, 0.5f}) {
+            for (float f : new float[]{0.25f, 0.5f, 1f}) {
                 ctx.runOnClient(mc -> dev.chysalis.unfurl.client.PieceRenderer.debugProgress = f);
                 ctx.waitTicks(20); // rigs are computed off the render thread on first use
                 ctx.takeScreenshot("unfurl_9_motion_" + Math.round(f * 100));
@@ -159,6 +159,12 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
                 UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH), SampleDesigns.door());
         place(level, UnfurlBlocks.TRAPDOOR, new BlockPos(19, 100, 3),
                 UnfurlBlocks.TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.NORTH), SampleDesigns.trapdoor());
+        // window (right of the doors from the player's view, cells run west) and a sliding door behind them
+        var face = dev.chysalis.unfurl.block.ChiseledPanelBlock.FACING;
+        place(level, UnfurlBlocks.WINDOW, new BlockPos(22, 101, 4), UnfurlBlocks.WINDOW.defaultBlockState().setValue(face, Direction.SOUTH),
+                SampleDesigns.window());
+        place(level, UnfurlBlocks.SLIDING_DOOR, new BlockPos(16, 100, 7), UnfurlBlocks.SLIDING_DOOR.defaultBlockState().setValue(face, Direction.SOUTH),
+                SampleDesigns.slidingDoor());
     }
 
     static void open(ServerLevel level) {
