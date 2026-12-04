@@ -170,7 +170,12 @@ public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.Bi
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        design = input.read(KEY, Design.CODEC).orElse(null);
+        Design loaded = input.read(KEY, Design.CODEC).orElse(null);
+        // Vanilla resends a block entity's data whenever its block state changes (every open / close). Keep
+        // the same Design object when nothing changed: client caches (meshes, the running swing) are tied to
+        // it, and replacing it reset the animation on every toggle.
+        if (design != null && design.equals(loaded)) return;
+        design = loaded;
         cache.clear();
         // client: new data arrived, re-mesh the chunk section
         if (level != null && level.isClientSide()) {

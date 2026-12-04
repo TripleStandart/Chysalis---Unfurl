@@ -93,6 +93,27 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
                 ctx.takeScreenshot("unfurl_9_motion_" + Math.round(f * 100));
             }
             ctx.runOnClient(mc -> dev.chysalis.unfurl.client.PieceRenderer.debugProgress = null);
+            ctx.waitTicks(10);
+
+            // live: a slow (3 s) door opened from the server swings on the client (vanilla resends block
+            // entity data on every state change; that used to restart the client cache and skip the swing)
+            server.runOnServer(s -> {
+                var lvl = s.overworld();
+                BlockPos p = new BlockPos(11, 100, 3);
+                lvl.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                lvl.setBlock(p.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                place(lvl, UnfurlBlocks.DOOR, p, UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH),
+                        SampleDesigns.door().withMotion(new dev.chysalis.unfurl.design.Motion(false,
+                                dev.chysalis.unfurl.design.Easing.LINEAR, false, false, 3000)));
+            });
+            ctx.waitTicks(40);
+            server.runOnServer(s -> {
+                var lvl = s.overworld();
+                BlockPos p = new BlockPos(11, 100, 3);
+                UnfurlBlocks.DOOR.setOpen(null, lvl, lvl.getBlockState(p), p, true);
+            });
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("unfurl_9_live_swing");
         }
     }
 
@@ -151,6 +172,9 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
     }
 
     static void motionScene(ServerLevel level) {
+        place(level, UnfurlBlocks.FENCE_GATE, new BlockPos(21, 100, 2),
+                UnfurlBlocks.FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, Direction.SOUTH),
+                SampleDesigns.fenceGate());
         place(level, UnfurlBlocks.DOOR, new BlockPos(13, 100, 3),
                 UnfurlBlocks.DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH), SampleDesigns.animatedDoor());
         place(level, UnfurlBlocks.TRAPDOOR, new BlockPos(15, 100, 3),
