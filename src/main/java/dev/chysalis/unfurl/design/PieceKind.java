@@ -14,7 +14,9 @@ public enum PieceKind {
     PRESSURE_PLATE(1, 1, 1),
     LADDER(1, 1, 1),
     WINDOW(2, 1, 1),
-    SLIDING_DOOR(2, 2, 1);
+    SLIDING_DOOR(2, 2, 1),
+    /** Free-size piece with any number of states, toggled by clicking it. */
+    CONTRAPTION(1, 1, 1);
 
     public final int width, height, depth;
 
@@ -27,6 +29,15 @@ public enum PieceKind {
     /** Sliding pieces: the left half slides over (behind) the right half when opened. */
     public boolean sliding() {
         return this == WINDOW || this == SLIDING_DOOR;
+    }
+
+    /** Only contraptions take the size set on the bench; the vanilla kinds keep their fixed frame. */
+    public boolean resizable() {
+        return this == CONTRAPTION;
+    }
+
+    public Size size() {
+        return Size.of(this);
     }
 
     public int cells() {

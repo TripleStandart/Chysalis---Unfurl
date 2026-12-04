@@ -61,6 +61,9 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         float from, to = -1;
         long start;
         long duration = SWING_MS;
+        /** Contraptions step between neighbouring states: a move lasts duration x the distance travelled. */
+        boolean stepped;
+        float span = 1;
         dev.chysalis.unfurl.design.Motion motion = dev.chysalis.unfurl.design.Motion.DEFAULT;
     }
 
@@ -105,12 +108,20 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             } else {
                 c.duration = c.motion.duration(Math.max(1, d.keyStates() - 1), SWING_MS);
             }
+            if (d.kind().resizable()) {
+                // the duration setting is per step; auto: 320 ms per step
+                c.stepped = true;
+                int steps = Math.max(1, d.keyStates() - 1);
+                c.duration = c.motion.durationMs() > 0 ? (long) c.motion.durationMs() * steps : c.motion.duration(steps, SWING_MS);
+            }
             be.clientCache = c;
         }
+        PieceBlock block = (PieceBlock) st.getBlock();
         var view = ChysalisRender.view(be.getLevel());
-        float open = openOf(st);
+        float open = block.openAmount(st, d);
         long now = System.currentTimeMillis();
         if (c.shown == null || open < 0 || !sameExceptOpen(c.shown, st)) {
+            c.span = 1;
             c.to = open; // first frame or a different piece state: no swing
             c.from = open;
             c.start = 0;
@@ -118,10 +129,11 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             c.from = current(c, now); // (re)start from wherever the swing is now
             c.to = open;
             c.start = now;
+            c.span = c.stepped ? Math.max(0.05f, Math.abs(c.to - c.from)) : 1;
         }
         c.shown = st;
         float t = current(c, now);
-        boolean animating = open >= 0 && c.start != 0 && now - c.start < c.duration && t != open;
+        boolean animating = open >= 0 && c.start != 0 && now - c.start < moveMs(c) && t != open;
         Float dbg = debugProgress;
         if (dbg != null && open >= 0) {
             t = (float) c.motion.ease(dbg);
@@ -138,11 +150,10 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             }
         }
         if (d.animated() && open >= 0 && c.motion.smooth() && animating) {
-            PieceBlock pb = (PieceBlock) st.getBlock();
-            BlockState anchorClosed = withOpen(pb.pieceCells(st).get(0).state(), false);
+            BlockState anchorClosed = block.closedState(block.pieceCells(st, d).get(0).state());
             MotionRig rig = rig(d, anchorClosed);
             if (rig != null) {
-                if (!pb.isAnchor(st)) return; // the anchor draws the whole piece while it moves
+                if (!block.isAnchor(st, be)) return; // the anchor draws the whole piece while it moves
                 state.placed = rig.pose(t, view, be.getBlockPos());
                 return;
             }
@@ -150,16 +161,17 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         }
         if (d.animated() && open >= 0) {
             // drawn animation: show the frame for this point of the opening (the last frame is the open look)
-            BlockState closedState = withOpen(st, false);
+            BlockState closedState = block.closedState(st);
             int f = Math.round(Math.max(0, Math.min(1, animating ? t : open)) * d.openFrame());
+            int cell = be.cell();
             state.mesh = c.frames.computeIfAbsent(new FrameKey(closedState, f),
-                    k -> ChysalisRender.mesh(frameGrid(d, k.closed(), k.frame()), view, be.getBlockPos(),
+                    k -> ChysalisRender.mesh(block.frameGrid(d, new PieceBlock.PieceCell(0, 0, 0, k.closed(), cell), k.frame()), view, be.getBlockPos(),
                             otherHalf(k.closed(), o -> frameGrid(d, o, k.frame()))));
             return;
         }
         if (animating && !d.animated()) {
             // still design: rigid parts turn about their hinge lines / slide (StillMotion)
-            BlockState closedState = withOpen(st, false);
+            BlockState closedState = block.closedState(st);
             StillMotion.Rig rig = c.stillRigs.computeIfAbsent(closedState, k -> java.util.Optional.ofNullable(StillMotion.of(d, k))).orElse(null);
             if (rig != null) {
                 var pos = be.getBlockPos();
@@ -237,24 +249,22 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         return RIGS.computeIfAbsent(new RigKey(d, anchorClosed), k -> MotionRig.build(k.design(), k.anchorClosed())).getNow(null);
     }
 
-    /** 0 closed, 1 open, -1 for pieces without an open state (beds). */
-    static float openOf(BlockState st) {
-        var p = st.getBlock() instanceof PieceBlock pb ? pb.activeProperty() : null;
-        return p == null ? -1 : st.getValue(p) ? 1 : 0;
-    }
-
-    static BlockState withOpen(BlockState st, boolean open) {
-        var p = st.getBlock() instanceof PieceBlock pb ? pb.activeProperty() : null;
-        return p == null ? st : st.setValue(p, open);
+    static BlockState closed(BlockState st) {
+        return st.getBlock() instanceof PieceBlock pb ? pb.closedState(st) : st;
     }
 
     static boolean sameExceptOpen(BlockState a, BlockState b) {
-        return a.getBlock() == b.getBlock() && withOpen(a, false) == withOpen(b, false);
+        return a.getBlock() == b.getBlock() && closed(a) == closed(b);
+    }
+
+    /** Length of the move in progress. */
+    private static long moveMs(Cache c) {
+        return Math.max(1, (long) (c.duration * c.span));
     }
 
     private static float current(Cache c, long now) {
         if (c.start == 0) return c.to;
-        float p = Math.min(1f, (now - c.start) / (float) c.duration);
+        float p = Math.min(1f, (now - c.start) / (float) moveMs(c));
         float e = (float) c.motion.ease(p); // the design's easing (may overshoot: back, elastic)
         return c.from + (c.to - c.from) * e;
     }

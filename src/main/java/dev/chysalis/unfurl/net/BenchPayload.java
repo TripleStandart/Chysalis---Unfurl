@@ -15,6 +15,12 @@ public record BenchPayload(BlockPos pos, int op, int arg) implements CustomPacke
     public static final int TWEEN = 9;
     /** Motion settings (arg = Motion#pack). */
     public static final int SET_MOTION = 10;
+    /** Move the frame one block (arg = axis * 2 + (0 = +, 1 = -), canonical axes: right, up, away). */
+    public static final int MOVE_FRAME = 11;
+    /** Contraption frame size (arg = Size#pack). */
+    public static final int SET_SIZE = 12;
+    /** Insert a state after the current one, copying it / delete the current state. */
+    public static final int ADD_STATE = 13, REMOVE_STATE = 14;
 
     public static final Type<BenchPayload> TYPE = new Type<>(Unfurl.id("bench"));
 

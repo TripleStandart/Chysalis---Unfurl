@@ -528,13 +528,17 @@ public final class Tween {
         return new Rigid(p.material(), p.cells(), pivot, axis, angle, slide);
     }
 
-    /** Bits of A outside the part that a move takes onto the same material in B. */
+    /**
+     * Bits of A outside the part that a move takes onto the same material in B. Bits that stay where they
+     * are (same material in A and B) say nothing about how the part moves and don't count: otherwise a
+     * symmetric base under a sliding crate made a half turn look better than the slide.
+     */
     static int follow(Volume a, Volume b, java.util.Set<Integer> own, Move m) {
         double[] r = m.r(), t = m.t();
         int n = 0;
         int[] v = a.v();
         for (int c = 0; c < v.length; c++) {
-            if (v[c] == 0 || own.contains(c)) continue;
+            if (v[c] == 0 || own.contains(c) || b.v()[c] == v[c]) continue;
             double x = c % a.w() + 0.5, y = (c / a.w()) % a.h() + 0.5, z = c / (a.w() * a.h()) + 0.5;
             int nx = (int) Math.floor(r[0] * x + r[1] * y + r[2] * z + t[0]);
             int ny = (int) Math.floor(r[3] * x + r[4] * y + r[5] * z + t[1]);

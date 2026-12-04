@@ -19,8 +19,8 @@ import net.minecraft.world.phys.BlockHitResult;
  * Chysalis tools, then press Craft in the bench screen: the frame's blocks become one design item.
  * The bench faces the player who placed it; the frame is laid out from that player's point of view.
  * The lever on its front switches between menu mode (right-click opens the screen) and building mode
- * (right-clicks reach the item in hand, so you can build on top of the bench). The sliders and buttons
- * ({@link BenchControls}) set up and step through animation frames.
+ * (right-clicks reach the item in hand, so you can build on top of the bench). Animation, frame size and
+ * frame position are set in the screen.
  */
 public class JoineryBenchBlock extends HorizontalDirectionalBlock implements EntityBlock, dev.chysalis.api.ToolTarget {
     /**
@@ -75,7 +75,7 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
         return state.getValue(BUILDING) && BenchControls.at(state, pos, hit) == null;
     }
 
-    /** Lever, buttons and sliders; null if the click missed them. */
+    /** The mode lever; null if the click missed it. */
     private static InteractionResult control(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         BenchControls.Hit h = BenchControls.at(state, pos, hit);
         if (h == null) return null;
@@ -83,32 +83,12 @@ public class JoineryBenchBlock extends HorizontalDirectionalBlock implements Ent
             case LEVER -> {
                 return flip(state, level, pos, player);
             }
-            case TWEEN -> {
-                if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
-                        && sp.mayBuild() && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {
-                    dev.chysalis.unfurl.net.BenchOps.tween(sp, (net.minecraft.server.level.ServerLevel) level, pos, be);
-                }
-                level.playSound(player, pos, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 0.3f, 1.6f);
-                return InteractionResult.SUCCESS;
-            }
-            case PREV, NEXT -> {
-                if (!level.isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer sp
-                        && sp.mayBuild() && level.getBlockEntity(pos) instanceof JoineryBenchBlockEntity be) {
-                    dev.chysalis.unfurl.net.BenchOps.step(sp, (net.minecraft.server.level.ServerLevel) level, pos, be,
-                            h.control() == BenchControls.Control.NEXT);
-                }
-                level.playSound(player, pos, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 0.3f, 1.4f);
-                return InteractionResult.SUCCESS;
-            }
             default -> {
-                // sliders: the client grabs the knob and drags it (view locked); values arrive as payloads
-                if (level.isClientSide()) UnfurlHooks.grabSlider.accept(pos, h);
-                return InteractionResult.SUCCESS;
+                return null;
             }
         }
     }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());

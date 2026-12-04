@@ -30,6 +30,12 @@ public class JoineryBenchBlockEntity extends BlockEntity {
     public static final Set<JoineryBenchBlockEntity> CLIENT_LOADED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private PieceKind mode = PieceKind.DOOR;
+    /** Size of a contraption frame (the vanilla kinds keep their own size). */
+    private dev.chysalis.unfurl.design.Size contraptionSize = new dev.chysalis.unfurl.design.Size(1, 1, 1);
+    /** Where the frame is, relative to the block above the bench (canonical cell units). */
+    private BenchFrame.Offset offset = BenchFrame.Offset.ZERO;
+    /** Client: the server's largest contraption frame per axis (sent with the settings). */
+    private int maxSize = dev.chysalis.unfurl.UnfurlConfig.DEFAULT_MAX_FRAME;
     private boolean showFrame = true;
     private int states = 2, between = 0, frame = 0;
     /** How crafted pieces move (smooth / frames, easing, duration). Synced: the screen shows it. */
@@ -47,6 +53,38 @@ public class JoineryBenchBlockEntity extends BlockEntity {
 
     public PieceKind mode() {
         return mode;
+    }
+
+    /** Size of the build frame for the current mode. */
+    public dev.chysalis.unfurl.design.Size frameSize() {
+        return mode.resizable() ? contraptionSize : dev.chysalis.unfurl.design.Size.of(mode);
+    }
+
+    public BenchFrame.Offset offset() {
+        return offset;
+    }
+
+    /** The build frame's cells in the world (bench must be in the level). */
+    public java.util.List<BenchFrame.Cell> frameCells() {
+        BlockState st = getBlockState();
+        net.minecraft.core.Direction facing = st.hasProperty(JoineryBenchBlock.FACING)
+                ? st.getValue(JoineryBenchBlock.FACING) : net.minecraft.core.Direction.NORTH;
+        return BenchFrame.cells(worldPosition, facing, frameSize(), offset);
+    }
+
+    public void setContraptionSize(dev.chysalis.unfurl.design.Size s) {
+        contraptionSize = s;
+        changed();
+    }
+
+    public void setOffset(BenchFrame.Offset o) {
+        offset = o;
+        changed();
+    }
+
+    /** Largest contraption frame per axis (server: config; client: as sent). */
+    public int maxSize() {
+        return level != null && !level.isClientSide() ? dev.chysalis.unfurl.UnfurlConfig.maxFrameSize() : maxSize;
     }
 
     public boolean showFrame() {
@@ -155,6 +193,8 @@ public class JoineryBenchBlockEntity extends BlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putString("mode", mode.id());
+        output.store("frame_size", dev.chysalis.unfurl.design.Size.CODEC, contraptionSize);
+        output.putInt("frame_offset", offset.pack());
         output.putBoolean("show_frame", showFrame);
         output.putInt("anim_states", states);
         output.putInt("anim_between", between);
@@ -172,6 +212,9 @@ public class JoineryBenchBlockEntity extends BlockEntity {
         PieceKind k = PieceKind.byId(input.getStringOr("mode", "door"));
         mode = k == null ? PieceKind.DOOR : k;
         showFrame = input.getBooleanOr("show_frame", true);
+        contraptionSize = input.read("frame_size", dev.chysalis.unfurl.design.Size.CODEC).orElse(new dev.chysalis.unfurl.design.Size(1, 1, 1));
+        offset = BenchFrame.Offset.unpack(input.getIntOr("frame_offset", BenchFrame.Offset.ZERO.pack()));
+        maxSize = input.getIntOr("max_size", maxSize);
         states = Math.max(2, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_STATES, input.getIntOr("anim_states", 2)));
         between = Math.max(0, Math.min(dev.chysalis.unfurl.design.Design.Animation.MAX_BETWEEN, input.getIntOr("anim_between", 0)));
         frame = Math.max(0, Math.min(frameCount() - 1, input.getIntOr("anim_frame", 0)));
@@ -192,7 +235,8 @@ public class JoineryBenchBlockEntity extends BlockEntity {
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
         tag.remove("anim_pool");
-        tag.remove("anim_frames"); // clients only need the settings (knobs); frames stay on the server
+        tag.remove("anim_frames"); // clients only need the settings; frames stay on the server
+        tag.putInt("max_size", dev.chysalis.unfurl.UnfurlConfig.maxFrameSize());
         return tag;
     }
 

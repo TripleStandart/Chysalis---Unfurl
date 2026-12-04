@@ -64,6 +64,22 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             ctx.takeScreenshot("unfurl_5_bench_screen");
             ctx.setScreen(() -> null);
+            // contraption mode: free frame size (W / H / D inputs), the frame outline grows
+            server.runOnServer(s -> {
+                if (s.overworld().getBlockEntity(BENCH) instanceof JoineryBenchBlockEntity be) {
+                    be.setMode(PieceKind.CONTRAPTION);
+                    be.setContraptionSize(new dev.chysalis.unfurl.design.Size(2, 2, 1));
+                }
+            });
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("unfurl_5_bench_contraption_frame");
+            ctx.setScreen(() -> new BenchScreen(BENCH));
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("unfurl_5_bench_contraption_screen");
+            ctx.setScreen(() -> new dev.chysalis.unfurl.client.BenchHelpScreen(null));
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("unfurl_5_bench_guide");
+            ctx.setScreen(() -> null);
 
             // Chysalis' Bitcrusher with a crushed door design
             server.runCommand("tp @a 8.5 100.5 2.0 10 20");
@@ -189,6 +205,9 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
                 SampleDesigns.window());
         place(level, UnfurlBlocks.SLIDING_DOOR, new BlockPos(16, 100, 7), UnfurlBlocks.SLIDING_DOOR.defaultBlockState().setValue(face, Direction.SOUTH),
                 SampleDesigns.slidingDoor());
+        // the 2 x 2 lift contraption (cells run west from x = 18): the crate slides right, then rises
+        place(level, UnfurlBlocks.CONTRAPTION, new BlockPos(18, 100, 9), UnfurlBlocks.CONTRAPTION.defaultBlockState()
+                .setValue(dev.chysalis.unfurl.block.ChiseledContraptionBlock.FACING, Direction.SOUTH), SampleDesigns.lift());
     }
 
     static void open(ServerLevel level) {

@@ -79,6 +79,98 @@ public final class SmokeTest {
         rain();
         wrenchMove(level, base.offset(0, 0, 24));
         crusher(level, base.offset(0, 0, 12));
+        contraption(level, base.offset(0, 0, 30));
+    }
+
+    /** The 2 x 2 lift contraption: placing, cells, states, codec, tween plan, breaking; a moved bench frame. */
+    private void contraption(ServerLevel level, BlockPos pos) {
+        var C = UnfurlBlocks.CONTRAPTION;
+        Design lift = SampleDesigns.lift();
+        BlockState st = C.defaultBlockState().setValue(dev.chysalis.unfurl.block.ChiseledContraptionBlock.FACING, Direction.NORTH);
+        level.setBlock(pos, st, Block.UPDATE_ALL);
+        C.setPlacedBy(level, pos, st, null, Pieces.stackOf(lift));
+        BlockPos[] cells = {pos, pos.east(), pos.above(), pos.above().east()}; // facing north: right = east
+        boolean all = true;
+        for (int n = 0; n < 4; n++) {
+            all &= level.getBlockState(cells[n]).is(C) && level.getBlockEntity(cells[n]) instanceof PieceBlockEntity be
+                    && be.cell() == n && be.design() != null && be.design().size().equals(lift.size());
+        }
+        check(all, "contraption: four blocks with their cells");
+        check(!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+                && level.getBlockState(cells[3]).getCollisionShape(level, cells[3]).isEmpty(), "contraption: state 1 crate bottom left");
+        C.setState(level, pos, level.getBlockState(pos), 1);
+        check(level.getBlockState(cells[3]).getValue(dev.chysalis.unfurl.block.ChiseledContraptionBlock.STATE) == 1,
+                "contraption: all blocks follow the state");
+        AABB r = bounds(level.getBlockState(cells[1]).getCollisionShape(level, cells[1]));
+        check(r.maxY > 0.7, "contraption: state 2 crate bottom right " + r);
+        C.setState(level, pos, level.getBlockState(pos), 2);
+        check(!level.getBlockState(cells[3]).getCollisionShape(level, cells[3]).isEmpty(), "contraption: state 3 crate top right");
+
+        var ops = level.registryAccess().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        var enc = Design.CODEC.encodeStart(ops, lift).getOrThrow();
+        Design back = Design.CODEC.parse(ops, enc).getOrThrow();
+        check(back.size().equals(lift.size()) && back.keyStates() == 3 && sameVoxels(back, lift), "contraption: codec keeps size and states");
+        var plan = dev.chysalis.unfurl.design.Tweening.plan(lift, lift.animation().frames().get(0), lift.animation().frames().get(1));
+        boolean slide = false;
+        for (var rg : plan.rigid()) if (rg.angle() == 0 && Math.abs(rg.slide()[0] - 16) < 1e-6) slide = true;
+        check(slide, "contraption: the crate slides one block right as one body");
+
+        level.setBlock(cells[1], net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        boolean gone = true;
+        for (BlockPos c : cells) gone &= level.getBlockState(c).isAir();
+        check(gone, "contraption: breaking one block breaks the whole piece");
+
+        // a contraption frame moved off the top of the bench: one cell beside it, to the builder's right
+        BlockPos bench = pos.offset(6, 0, 0);
+        level.setBlock(bench, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        var size = new dev.chysalis.unfurl.design.Size(1, 1, 1);
+        var off = new BenchFrame.Offset(1, -1, 0);
+        check(BenchFrame.attached(size, off), "bench frame: beside the bench counts as attached");
+        check(!BenchFrame.attached(size, new BenchFrame.Offset(0, -1, 0)), "bench frame: covering the bench is refused");
+        check(!BenchFrame.attached(size, new BenchFrame.Offset(2, -1, 0)), "bench frame: a gap to the bench is refused");
+        List<BenchFrame.Cell> fc = BenchFrame.cells(bench, Direction.SOUTH, size, off);
+        check(fc.size() == 1 && fc.get(0).pos().equals(bench.east()),
+                "bench frame: the moved cell is beside the bench " + fc.get(0).pos());
+        ChysalisApi.writeBits(level, fc.get(0).pos(), SampleDesigns.trapdoor().cells().get(0).copy());
+        BenchOps.Capture cap = BenchOps.capture(level, bench, PieceKind.CONTRAPTION, size, off, null);
+        check(cap.design() != null && cap.design().kind() == PieceKind.CONTRAPTION && cap.design().size().equals(size),
+                "bench frame: captures a contraption from the moved frame (" + cap.error() + ")");
+        benchOps(level, pos.offset(14, 0, 0));
+    }
+
+    /** The bench screen's operations through the payload handler: mode, size, moving the frame, adding a state. */
+    private void benchOps(ServerLevel level, BlockPos pos) {
+        level.setBlock(pos, UnfurlBlocks.BENCH.defaultBlockState().setValue(JoineryBenchBlock.FACING, Direction.SOUTH), Block.UPDATE_ALL);
+        if (!(level.getBlockEntity(pos) instanceof dev.chysalis.unfurl.block.JoineryBenchBlockEntity be)) {
+            check(false, "bench ops: bench entity");
+            return;
+        }
+        var player = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        player.setPos(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 3.5);
+        java.util.function.BiConsumer<Integer, Integer> op = (o, a) ->
+                BenchOps.handle(player, new dev.chysalis.unfurl.net.BenchPayload(pos, o, a));
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.MODE, PieceKind.CONTRAPTION.ordinal());
+        check(be.mode() == PieceKind.CONTRAPTION, "bench ops: contraption mode");
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.SET_SIZE, new dev.chysalis.unfurl.design.Size(2, 1, 1).pack());
+        check(be.frameSize().equals(new dev.chysalis.unfurl.design.Size(2, 1, 1)), "bench ops: resized to 2 x 1 x 1 " + be.frameSize());
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.SET_SIZE, new dev.chysalis.unfurl.design.Size(16, 1, 1).pack());
+        check(be.frameSize().w() == 2, "bench ops: bigger than the server limit is refused");
+        BlockPos first = be.frameCells().get(0).pos();
+        level.setBlock(first, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.MOVE_FRAME, 1); // left (the builder faces north: west)
+        BlockPos moved = be.frameCells().get(0).pos();
+        check(be.offset().x() == -1 && moved.equals(first.west()) && level.getBlockState(moved).is(net.minecraft.world.level.block.Blocks.OAK_PLANKS),
+                "bench ops: frame moved left with its contents " + be.offset());
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.MOVE_FRAME, 2); // up: no longer touching the bench
+        check(be.offset().y() == 0, "bench ops: a frame detached from the bench is refused");
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.MOVE_FRAME, 3); // down: would swallow the bench
+        check(be.offset().y() == 0, "bench ops: a frame covering the bench is refused");
+        int states = be.states();
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.ADD_STATE, 0);
+        check(be.states() == states + 1 && be.currentState() == 1 && level.getBlockState(moved).is(net.minecraft.world.level.block.Blocks.OAK_PLANKS),
+                "bench ops: added state shows a copy (" + be.states() + " states, at " + be.currentState() + ")");
+        op.accept(dev.chysalis.unfurl.net.BenchPayload.REMOVE_STATE, 0);
+        check(be.states() == states && be.currentState() == 0, "bench ops: removed the state again");
     }
 
     private void placePiece(ServerLevel level, BlockPos pos, BlockState st, Design d) {

@@ -39,6 +39,8 @@ public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.Bi
     public record Baked(VoxelGrid<BlockState> grid, VoxelShape shape, VoxelShape box) {}
 
     private volatile Design design;
+    /** Contraptions: index of this block's cell in the design (other pieces: from the block state). */
+    private volatile int cell;
     /** Client only: meshes and swing state of Unfurl's block entity renderer (opaque here, client classes). */
     public transient Object clientCache;
     private final Map<BlockState, Baked> cache = new ConcurrentHashMap<>();
@@ -75,6 +77,17 @@ public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.Bi
         return design;
     }
 
+    public int cell() {
+        return cell;
+    }
+
+    /** Server, before {@link #setDesign}: which cell of the design this block shows. */
+    public void setCell(int cell) {
+        this.cell = cell;
+        cache.clear();
+        setChanged();
+    }
+
     /** Server: stores the design, then syncs it to clients (which re-mesh the chunk). */
     public void setDesign(Design d) {
         this.design = d;
@@ -92,7 +105,7 @@ public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.Bi
         if (d == null || !(state.getBlock() instanceof PieceBlock pb)) return null;
         Baked b = cache.get(state);
         if (b == null) {
-            VoxelGrid<BlockState> g = pb.worldGrid(d, state);
+            VoxelGrid<BlockState> g = pb.worldGrid(d, state, this);
             b = new Baked(g, buildShape(g), boundingBox(g));
             if (cache.size() > 64) cache.clear();
             cache.put(state, b);
@@ -165,11 +178,17 @@ public class PieceBlockEntity extends BlockEntity implements dev.chysalis.api.Bi
         super.saveAdditional(output);
         Design d = design;
         if (d != null) output.store(KEY, Design.CODEC, d);
+        if (cell != 0) output.putInt("unfurl_cell", cell);
     }
 
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        int c = input.getIntOr("unfurl_cell", 0);
+        if (c != cell) {
+            cell = c;
+            cache.clear();
+        }
         Design loaded = input.read(KEY, Design.CODEC).orElse(null);
         // Vanilla resends a block entity's data whenever its block state changes (every open / close). Keep
         // the same Design object when nothing changed: client caches (meshes, the running swing) are tied to
