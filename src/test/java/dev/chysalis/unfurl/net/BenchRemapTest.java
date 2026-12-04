@@ -28,8 +28,8 @@ class BenchRemapTest {
         var out = BenchOps.remap(cells(from, 1), from, to);
         assertNotNull(out);
         assertEquals(4, out.size());
-        assertEquals(1, out.get(to.index(1, 0, 0)).filledCount());
-        assertEquals(0, out.get(to.index(1, 1, 0)).filledCount());
+        assertEquals(1, ((VoxelGrid<?>) out.get(to.index(1, 0, 0))).filledCount());
+        assertEquals(0, ((VoxelGrid<?>) out.get(to.index(1, 1, 0))).filledCount());
     }
 
     @Test
