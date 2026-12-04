@@ -16,12 +16,12 @@ import java.util.Map;
 
 /**
  * A captured chiseled design: what it becomes ({@link PieceKind}) and one voxel grid per cell of its frame,
- * in the canonical orientation (see {@link Orient}), indexed by {@link PieceKind#index}.
+ * in the canonical orientation (see {@link Orient}), indexed by {@link Size#index} (the kind's fixed size, or the bench's size for a contraption).
  *
  * <p>Immutable by convention: the grids are copied in and must not be modified. The same record backs the
  * item component and the block entities of every placed part.
  */
-public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation, Motion motion) {
+public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation, Motion motion, Size size) {
 
     /**
      * Frames of an animated design, drawn on the bench: {@code states} key states with {@code between}
@@ -46,16 +46,20 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     }
 
     public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
-        this(kind, cells, null, null);
+        this(kind, cells, null, null, null);
+    }
+
+    public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation, Motion motion) {
+        this(kind, cells, animation, motion, null);
     }
 
     public Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animation animation) {
-        this(kind, cells, animation, null);
+        this(kind, cells, animation, null, null);
     }
 
     /** The same design moving another way. */
     public Design withMotion(Motion m) {
-        return new Design(kind, cells, animation, m);
+        return new Design(kind, cells, animation, m, size);
     }
 
     /** Number of key states (1 for a still design). */
@@ -77,12 +81,13 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     }
 
     public Design {
-        if (cells.size() != kind.cells()) {
-            throw new IllegalArgumentException(kind + " needs " + kind.cells() + " cells, got " + cells.size());
+        if (size == null || !kind.resizable()) size = Size.of(kind);
+        if (cells.size() != size.cells()) {
+            throw new IllegalArgumentException(kind + " " + size + " needs " + size.cells() + " cells, got " + cells.size());
         }
         cells = List.copyOf(cells);
         if (animation != null && (animation.frames().size() != Animation.frameCount(animation.states(), animation.between())
-                || animation.states() < 2)) {
+                || animation.states() < 2 || animation.frames().stream().anyMatch(f -> f.size() != cells.size()))) {
             animation = null;
         }
         if (motion == null) motion = Motion.DEFAULT;
@@ -101,7 +106,7 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     public VoxelGrid<BlockState> cell(int frame, int i, int j, int k) {
         if (animation == null || frame <= 0) return cell(i, j, k);
         List<VoxelGrid<BlockState>> f = animation.frames().get(Math.min(frame, animation.frames().size() - 1));
-        return f.get(kind.index(i, j, k));
+        return f.get(size.index(i, j, k));
     }
 
     /**
@@ -113,7 +118,7 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
     }
 
     public VoxelGrid<BlockState> cell(int i, int j, int k) {
-        return cells.get(kind.index(i, j, k));
+        return cells.get(size.index(i, j, k));
     }
 
     /** Material with the most bits over all cells (for the item name), or null if empty. */
@@ -194,24 +199,26 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
             KIND.fieldOf("kind").forGetter(Design::kind),
             ChysalisApi.GRID_CODEC.listOf().fieldOf("cells").forGetter(Design::cells),
             ANIMATION.optionalFieldOf("animation").forGetter(d -> java.util.Optional.ofNullable(d.animation())),
-            Motion.CODEC.optionalFieldOf("motion").forGetter(d -> java.util.Optional.of(d.motion()))
-    ).apply(i, (kind, cells, anim, motion) -> {
-        Animation a = anim.map(x -> fitAnim(kind, x)).orElse(null);
-        return new Design(kind, fit(kind, cells), a, motion.orElseGet(() -> legacyMotion(a)));
+            Motion.CODEC.optionalFieldOf("motion").forGetter(d -> java.util.Optional.of(d.motion())),
+            Size.CODEC.optionalFieldOf("size").forGetter(d -> d.kind().resizable() ? java.util.Optional.of(d.size()) : java.util.Optional.empty())
+    ).apply(i, (kind, cells, anim, motion, sz) -> {
+        Size size = kind.resizable() ? sz.orElse(Size.of(kind)) : Size.of(kind);
+        Animation a = anim.map(x -> fitAnim(size, x)).orElse(null);
+        return new Design(kind, fit(size, cells), a, motion.orElseGet(() -> legacyMotion(a)), size);
     }));
 
-    private static Animation fitAnim(PieceKind kind, Animation a) {
+    private static Animation fitAnim(Size size, Animation a) {
         List<List<VoxelGrid<BlockState>>> frames = new ArrayList<>();
-        for (List<VoxelGrid<BlockState>> f : a.frames()) frames.add(fit(kind, f));
+        for (List<VoxelGrid<BlockState>> f : a.frames()) frames.add(fit(size, f));
         return new Animation(a.states(), a.between(), frames);
     }
 
     public static final StreamCodec<ByteBuf, Design> STREAM_CODEC = ByteBufCodecs.fromCodec(CODEC);
 
     /** Pads / trims a cell list read from disk so a damaged entry can't throw. */
-    private static List<VoxelGrid<BlockState>> fit(PieceKind kind, List<VoxelGrid<BlockState>> cells) {
-        List<VoxelGrid<BlockState>> out = new ArrayList<>(cells.subList(0, Math.min(cells.size(), kind.cells())));
-        while (out.size() < kind.cells()) out.add(VoxelGrid.empty());
+    private static List<VoxelGrid<BlockState>> fit(Size size, List<VoxelGrid<BlockState>> cells) {
+        List<VoxelGrid<BlockState>> out = new ArrayList<>(cells.subList(0, Math.min(cells.size(), size.cells())));
+        while (out.size() < size.cells()) out.add(VoxelGrid.empty());
         return out;
     }
 }

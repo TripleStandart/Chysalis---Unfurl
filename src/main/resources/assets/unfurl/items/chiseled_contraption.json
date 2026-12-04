@@ -1,0 +1,40 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "unfurl:design",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "unfurl:item/chiseled_contraption"
+    },
+    "on_true": {
+      "type": "minecraft:select",
+      "property": "minecraft:display_context",
+      "cases": [
+        {
+          "when": "gui",
+          "model": {
+            "type": "chysalis:preview",
+            "model": {
+              "type": "minecraft:special",
+              "base": "chysalis:item/preview_gui",
+              "model": {
+                "type": "chysalis:addon",
+                "source": "unfurl:design",
+                "gui": true
+              }
+            }
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:special",
+        "base": "chysalis:item/preview_block",
+        "model": {
+          "type": "chysalis:addon",
+          "source": "unfurl:design"
+        }
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ public final class SampleDesigns {
     private SampleDesigns() {}
 
     public static List<Design> all() {
-        return List.of(door(), animatedDoor(), trapdoor(), slidingHatch(), window(), slidingDoor(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
+        return List.of(door(), animatedDoor(), trapdoor(), slidingHatch(), window(), slidingDoor(), lift(), bed(), fenceGate(), button(), lever(), pressurePlate(), ladder());
     }
 
     /** Spruce posts, two oak rails and a middle stile (standing, facing the builder). */
@@ -132,6 +132,27 @@ public final class SampleDesigns {
         fill(c[0], Blocks.IRON_BLOCK.defaultBlockState(), 13, 14, 10, 15, 16, 11); // a recessed pull on the front
         return dev.chysalis.unfurl.design.Sliding.withDerivedOpen(new Design(PieceKind.SLIDING_DOOR, List.of(c), null,
                 new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.SINE, true, true, 900)));
+    }
+
+    /**
+     * A contraption two blocks wide and two high: a stone base under both cells and an oak crate that slides
+     * from the left cell to the right one (state 2), then rises into the upper right cell (state 3).
+     */
+    public static Design lift() {
+        BlockState stone = Blocks.SMOOTH_STONE.defaultBlockState(), oak = Blocks.OAK_PLANKS.defaultBlockState();
+        dev.chysalis.unfurl.design.Size size = new dev.chysalis.unfurl.design.Size(2, 2, 1);
+        List<List<VoxelGrid<BlockState>>> frames = new java.util.ArrayList<>();
+        int[][] crate = {{0, 0}, {1, 0}, {1, 1}}; // cell (i, j) of the crate per state
+        for (int[] c : crate) {
+            List<VoxelGrid<BlockState>> f = new java.util.ArrayList<>();
+            for (int n = 0; n < size.cells(); n++) f.add(VoxelGrid.empty());
+            for (int i = 0; i < 2; i++) fill(f.get(size.index(i, 0, 0)), stone, 0, 0, 0, 16, 2, 16);
+            VoxelGrid<BlockState> g = f.get(size.index(c[0], c[1], 0));
+            fill(g, oak, 3, c[1] == 0 ? 2 : 0, 3, 13, c[1] == 0 ? 12 : 10, 13);
+            frames.add(f);
+        }
+        return new Design(PieceKind.CONTRAPTION, frames.get(0), new Design.Animation(3, 0, frames),
+                new dev.chysalis.unfurl.design.Motion(true, dev.chysalis.unfurl.design.Easing.QUAD, true, true, 500), size);
     }
 
     /** Spruce slab with a birch cross. */

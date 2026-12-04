@@ -24,6 +24,7 @@ public final class Unfurl implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        UnfurlConfig.load();
         UnfurlComponents.init();
         UnfurlBlocks.init();
         UnfurlItems.init();

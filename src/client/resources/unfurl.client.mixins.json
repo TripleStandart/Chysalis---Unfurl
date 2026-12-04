@@ -4,7 +4,6 @@
   "package": "dev.chysalis.unfurl.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "EntityTurnMixin",
     "compat.AnimatedDoorsHideMixin"
   ],
   "injectors": {

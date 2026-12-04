@@ -31,9 +31,9 @@ public final class DesignPreview {
             public List<ChysalisRender.Cell> cells(Object key) {
                 Design d = (Design) key;
                 List<ChysalisRender.Cell> out = new ArrayList<>();
-                for (int i = 0; i < d.kind().width; i++)
-                    for (int j = 0; j < d.kind().height; j++)
-                        for (int k = 0; k < d.kind().depth; k++) {
+                for (int i = 0; i < d.size().w(); i++)
+                    for (int j = 0; j < d.size().h(); j++)
+                        for (int k = 0; k < d.size().d(); k++) {
                             VoxelGrid<BlockState> g = d.cell(i, j, k);
                             int[] o = Orient.cellOffset(i, j, k, Orient.NORTH);
                             out.add(new ChysalisRender.Cell(VoxelGrid.of(g.palette(), Orient.toWorld(g.raw(), Orient.NORTH)),

@@ -79,7 +79,7 @@ final class MotionRig {
 
     static MotionRig compute(Design d, BlockState closedAnchor) {
         if (!(closedAnchor.getBlock() instanceof PieceBlock pb) || !d.animated()) return null;
-        List<PieceBlock.PieceCell> cells = pb.pieceCells(closedAnchor);
+        List<PieceBlock.PieceCell> cells = pb.pieceCells(closedAnchor, d);
         int x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0;
         for (PieceBlock.PieceCell c : cells) {
             x0 = Math.min(x0, c.dx()); y0 = Math.min(y0, c.dy()); z0 = Math.min(z0, c.dz());
@@ -91,7 +91,7 @@ final class MotionRig {
         for (int s = 0; s < d.keyStates(); s++) {
             Tween.Volume v = new Tween.Volume(16 * rig.nx, 16 * rig.ny, 16 * rig.nz, new int[4096 * rig.nx * rig.ny * rig.nz]);
             for (PieceBlock.PieceCell c : cells) {
-                VoxelGrid<BlockState> g = pb.frameGrid(d, c.state(), d.stateFrame(s));
+                VoxelGrid<BlockState> g = pb.frameGrid(d, c, d.stateFrame(s));
                 if (g != null) rig.write(v, g, c.dx() - x0, c.dy() - y0, c.dz() - z0);
             }
             keys.add(v);

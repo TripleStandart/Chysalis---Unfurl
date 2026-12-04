@@ -60,7 +60,7 @@ public final class FrameOverlay {
                 if (!(st.getBlock() instanceof JoineryBenchBlock)) continue;
                 Direction facing = st.getValue(JoineryBenchBlock.FACING);
                 List<ChysalisRender.Box> boxes = new ArrayList<>();
-                for (BenchFrame.Cell c : BenchFrame.cells(bp, facing, be.mode())) {
+                for (BenchFrame.Cell c : BenchFrame.cells(bp, facing, be.frameSize(), be.offset())) {
                     BlockPos p = c.pos();
                     int color = FrameStatus.of(level, p).color;
                     double x = p.getX() - bp.getX(), y = p.getY() - bp.getY(), z = p.getZ() - bp.getZ();

@@ -45,13 +45,16 @@ public final class UnfurlBlocks {
             p -> new dev.chysalis.unfurl.block.ChiseledPanelBlock(p, dev.chysalis.unfurl.design.PieceKind.SLIDING_DOOR),
             piece().pushReaction(PushReaction.POPPED));
 
+    public static final dev.chysalis.unfurl.block.ChiseledContraptionBlock CONTRAPTION = register("chiseled_contraption",
+            dev.chysalis.unfurl.block.ChiseledContraptionBlock::new, piece().pushReaction(PushReaction.BLOCK));
+
     public static final JoineryBenchBlock BENCH = register("joinery_bench", JoineryBenchBlock::new,
             BlockBehaviour.Properties.of().strength(2.5f).sound(SoundType.WOOD));
 
     public static final BlockEntityType<PieceBlockEntity> PIECE_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("piece"),
             FabricBlockEntityTypeBuilder.create(PieceBlockEntity::new, DOOR, TRAPDOOR, BED,
-                    FENCE_GATE, BUTTON, LEVER, PRESSURE_PLATE, LADDER, WINDOW, SLIDING_DOOR).build());
+                    FENCE_GATE, BUTTON, LEVER, PRESSURE_PLATE, LADDER, WINDOW, SLIDING_DOOR, CONTRAPTION).build());
 
     public static final BlockEntityType<JoineryBenchBlockEntity> BENCH_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Unfurl.id("joinery_bench"),
