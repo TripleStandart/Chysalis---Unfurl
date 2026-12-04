@@ -41,8 +41,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
 
     public static class State extends BlockEntityRenderState {
         ChysalisRender.Mesh mesh;   // still: the current state's mesh
-        ChysalisRender.Mesh closed; // animating: the closed mesh in local space
-        Swing swing;                // animating: how to move it
+        StillMotion.Rig still;      // still design moving between its looks
+        java.util.List<ChysalisRender.Mesh> stillMeshes; // one per rigid part, local space
         float t;                    // 0 closed .. 1 open
         java.util.List<MotionRig.Placed> placed; // smooth motion: meshes with their transforms
     }
@@ -52,7 +52,9 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
         Design design;
         /** Static meshes per (state, neighbour states): glass seams depend on the other door half. */
         final Map<java.util.List<BlockState>, ChysalisRender.Mesh> meshes = new HashMap<>();
-        final Map<BlockState, ChysalisRender.Mesh> closedLocal = new HashMap<>();
+        /** Still designs: the rig (null = no motion) and part meshes per closed state. */
+        final Map<BlockState, java.util.Optional<StillMotion.Rig>> stillRigs = new HashMap<>();
+        final Map<BlockState, java.util.List<ChysalisRender.Mesh>> stillMeshes = new HashMap<>();
         /** Animated designs: frame meshes per (closed state, frame). */
         final Map<FrameKey, ChysalisRender.Mesh> frames = new HashMap<>();
         BlockState shown;
@@ -73,8 +75,6 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     /** Playback time per drawn frame of an animated design (the whole opening takes at least SWING_MS). */
     static final long FRAME_MS = 55;
 
-    /** Hinge geometry of one closed state, in block units of the local (unrotated) space. */
-    record Swing(int turns, float px, float py, float pz, int axis, float degrees, float sx, float sy, float sz) {}
 
     public PieceRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -89,8 +89,8 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay crumbling) {
         BlockEntityRenderer.super.extractRenderState(be, state, partialTick, cameraPos, crumbling);
         state.mesh = null;
-        state.closed = null;
-        state.swing = null;
+        state.still = null;
+        state.stillMeshes = null;
         state.placed = null;
         Design d = be.design();
         BlockState st = be.getBlockState();
@@ -157,14 +157,22 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
                             otherHalf(k.closed(), o -> frameGrid(d, o, k.frame()))));
             return;
         }
-        if (animating && (st.getBlock() instanceof ChiseledDoorBlock || st.getBlock() instanceof ChiseledTrapdoorBlock)) {
+        if (animating && !d.animated()) {
+            // still design: rigid parts turn about their hinge lines / slide (StillMotion)
             BlockState closedState = withOpen(st, false);
-            Swing swing = swing(d, closedState);
-            ChysalisRender.Mesh m = c.closedLocal.computeIfAbsent(closedState,
-                    k -> ChysalisRender.mesh(localClosed(d, k), view, be.getBlockPos(), otherHalf(k, o -> localClosed(d, o))));
-            if (swing != null) {
-                state.closed = m;
-                state.swing = swing;
+            StillMotion.Rig rig = c.stillRigs.computeIfAbsent(closedState, k -> java.util.Optional.ofNullable(StillMotion.of(d, k))).orElse(null);
+            if (rig != null) {
+                var pos = be.getBlockPos();
+                state.stillMeshes = c.stillMeshes.computeIfAbsent(closedState, k -> {
+                    var nb = otherHalf(k, o -> {
+                        StillMotion.Rig r = StillMotion.of(d, o);
+                        return r == null ? null : r.local();
+                    });
+                    java.util.List<ChysalisRender.Mesh> ms = new java.util.ArrayList<>();
+                    for (StillMotion.Part part : rig.parts()) ms.add(ChysalisRender.mesh(rig.partGrid(part), view, pos, nb));
+                    return ms;
+                });
+                state.still = rig;
                 state.t = t;
                 return;
             }
@@ -193,21 +201,16 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
             }
             return;
         }
-        Swing s = state.swing;
-        if (s == null || state.closed == null) return;
-        float t = state.t;
+        StillMotion.Rig rig = state.still;
+        if (rig == null || state.stillMeshes == null) return;
         pose.pushPose();
-        // facing: quarter turns about the block centre (Orient.toWorld)
-        pose.translate(0.5f, 0.5f, 0.5f);
-        pose.mulPose(new Matrix4f().rotationY((float) Math.toRadians(90.0 * s.turns())));
-        pose.translate(-0.5f, -0.5f, -0.5f);
-        // swing about the hinge edge, then slide against the hinge side
-        pose.translate(s.sx() * t, s.sy() * t, s.sz() * t);
-        pose.translate(s.px(), s.py(), s.pz());
-        float rad = (float) Math.toRadians(s.degrees() * t);
-        pose.mulPose(s.axis() == 0 ? new Matrix4f().rotationX(rad) : new Matrix4f().rotationY(rad));
-        pose.translate(-s.px(), -s.py(), -s.pz());
-        ChysalisRender.submit(state.closed, pose, collector, state.lightCoords);
+        pose.mulPose(rig.toBlock());
+        for (int i = 0; i < rig.parts().size(); i++) {
+            pose.pushPose();
+            pose.mulPose(rig.parts().get(i).at(state.t));
+            ChysalisRender.submit(state.stillMeshes.get(i), pose, collector, state.lightCoords);
+            pose.popPose();
+        }
         pose.popPose();
     }
 
@@ -276,39 +279,5 @@ public class PieceRenderer implements BlockEntityRenderer<PieceBlockEntity, Piec
     /** Frame f of an animated design for a placed piece (world orientation). */
     static VoxelGrid<BlockState> frameGrid(Design d, BlockState closed, int f) {
         return ((PieceBlock) closed.getBlock()).frameGrid(d, closed, f);
-    }
-
-    /** The closed cell in local space (before the facing turn). */
-    static VoxelGrid<BlockState> localClosed(Design d, BlockState closed) {
-        if (closed.getBlock() instanceof ChiseledDoorBlock) {
-            VoxelGrid<BlockState> c = d.cell(0, closed.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? 1 : 0, 0);
-            return VoxelGrid.of(c.palette(), Orient.doorClosed(ChiseledDoorBlock.canonical(d, c),
-                    closed.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT));
-        }
-        VoxelGrid<BlockState> c = d.cell(0, 0, 0);
-        return VoxelGrid.of(c.palette(), Orient.trapdoorClosed(c.raw(), closed.getValue(TrapDoorBlock.HALF) == Half.TOP));
-    }
-
-    /**
-     * Hinge and slide matching Orient: door, left hinge: about the front-left edge (0, -, 1), +90 deg about Y
-     * (free edge goes back), slide +x by 1 - zmin/16; right hinge mirrored. Trapdoor, lower half: about the far
-     * bottom edge (-, 0, 0), -90 deg about X, slide +z by (ymax+1)/16; upper half: about the far top edge.
-     */
-    static Swing swing(Design d, BlockState closed) {
-        if (closed.getBlock() instanceof ChiseledDoorBlock) {
-            boolean right = closed.getValue(DoorBlock.HINGE) == DoorHingeSide.RIGHT;
-            float slide = 1f - ChiseledDoorBlock.backZ(d) / 16f;
-            int turns = Orient.turns(ChiseledDoorBlock.front(closed));
-            return right ? new Swing(turns, 1, 0, 1, 1, -90, -slide, 0, 0)
-                    : new Swing(turns, 0, 0, 1, 1, 90, slide, 0, 0);
-        }
-        if (closed.getBlock() instanceof ChiseledTrapdoorBlock) {
-            boolean top = closed.getValue(TrapDoorBlock.HALF) == Half.TOP;
-            float slide = (ChiseledTrapdoorBlock.topY(d.cell(0, 0, 0)) + 1) / 16f;
-            int turns = Orient.turns(ChiseledTrapdoorBlock.front(closed));
-            return top ? new Swing(turns, 0, 1, 0, 0, 90, 0, 0, slide)
-                    : new Swing(turns, 0, 0, 0, 0, -90, 0, 0, slide);
-        }
-        return null;
     }
 }
