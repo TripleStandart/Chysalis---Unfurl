@@ -177,7 +177,6 @@ public class BenchScreen extends Screen {
     private EditBox sizeBox(int x, int y, int w, int value, String tipKey) {
         EditBox e = new EditBox(font, x, y, w, 20, Component.translatable(tipKey));
         e.setMaxLength(2);
-        e.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         e.setValue(Integer.toString(value));
         e.setTooltip(tip(tipKey));
         return addRenderableWidget(e);
@@ -185,7 +184,7 @@ public class BenchScreen extends Screen {
 
     private static int parse(EditBox e, int fallback) {
         try {
-            return Integer.parseInt(e.getValue());
+            return Integer.parseInt(e.getValue().replaceAll("[^0-9]", ""));
         } catch (NumberFormatException ex) {
             return fallback;
         }
