@@ -87,10 +87,15 @@ public record Design(PieceKind kind, List<VoxelGrid<BlockState>> cells, Animatio
         }
         cells = List.copyOf(cells);
         if (animation != null && (animation.frames().size() != Animation.frameCount(animation.states(), animation.between())
-                || animation.states() < 2 || animation.frames().stream().anyMatch(f -> f.size() != cells.size()))) {
+                || animation.states() < 2 || !framesFit(animation, cells.size()))) {
             animation = null;
         }
         if (motion == null) motion = Motion.DEFAULT;
+    }
+
+    private static boolean framesFit(Animation a, int cells) {
+        for (List<VoxelGrid<BlockState>> f : a.frames()) if (f.size() != cells) return false;
+        return true;
     }
 
     public boolean animated() {
