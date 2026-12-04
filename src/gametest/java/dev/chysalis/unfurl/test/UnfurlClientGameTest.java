@@ -205,8 +205,8 @@ public class UnfurlClientGameTest implements FabricClientGameTest {
                 SampleDesigns.window());
         place(level, UnfurlBlocks.SLIDING_DOOR, new BlockPos(16, 100, 7), UnfurlBlocks.SLIDING_DOOR.defaultBlockState().setValue(face, Direction.SOUTH),
                 SampleDesigns.slidingDoor());
-        // the 2 x 2 lift contraption (cells run west from x = 20): the crate slides right, then rises
-        place(level, UnfurlBlocks.CONTRAPTION, new BlockPos(20, 100, 6), UnfurlBlocks.CONTRAPTION.defaultBlockState()
+        // the 2 x 2 lift contraption (cells run west from x = 18): the crate slides right, then rises
+        place(level, UnfurlBlocks.CONTRAPTION, new BlockPos(18, 100, 9), UnfurlBlocks.CONTRAPTION.defaultBlockState()
                 .setValue(dev.chysalis.unfurl.block.ChiseledContraptionBlock.FACING, Direction.SOUTH), SampleDesigns.lift());
     }
 

@@ -287,13 +287,13 @@ public class BenchScreen extends Screen {
         }
         int y = infoY;
         int bottom = bottomY - 4;
+        // what the cells hold first (it changes while building), then the kind's hint (also its button's tooltip)
+        y = cells(g, be, y, bottom) + 3;
         for (String line : UiDraw.wrap(font, Component.translatable("unfurl.hint." + kind.id()).getString(), COL)) {
             if (y > bottom - 10) break;
             UiDraw.text(g, font, line, lx, y, 0xFFAAAAAA);
             y += 10;
         }
-        y += 3;
-        y = cells(g, be, y, bottom);
 
         // animation
         header(g, Component.translatable("unfurl.bench.anim_header").getString(), rx, animLabelY);
